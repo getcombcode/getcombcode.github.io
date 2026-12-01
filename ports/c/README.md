@@ -122,10 +122,41 @@ Byte-compatible with comb-issuers.js, comb-parts.js and comb-cards.js:
   PRISM-TICKET/1 payloads; built payloads are byte-identical to the JS
   builders (escaping included).
 
-## Not in this port (yet)
+## Library use
 
-The phone-camera reading pipeline (glare, blur, perspective — that stays on
-the website's reader pages) is being ported next.
+The public C API is `prism.h` (encoder/decoder), `prism_secure.h` (Comb Code
+Secure), `prism_parts.h` (multi-part files), `prism_cards.h` (Wi-Fi / vCard /
+ticket payloads) and `prism_issuers.h` (ticket issuers). All functions are
+documented at their declarations. Example (`examples/encode_decode.c`,
+build and run with `make example`):
+
+```c
+#include "prism.h"
+
+char err[256];
+const char *text = "Hello from Comb Code";
+prism_encode_png((const uint8_t *)text, strlen(text), -1, 1,
+                 PRISM_MODE_COLOR, PRISM_TYPE_TEXT, 12, "hello.png", err, sizeof err);
+uint8_t *out; size_t out_len; int out_type;
+prism_decode_png("hello.png", &out, &out_len, &out_type, err, sizeof err);
+printf("%.*s
+", (int)out_len, out);   /* Hello from Comb Code */
+free(out);
+```
+
+### API reference (encoder/decoder, `prism.h`)
+
+- `prism_encode_png(data, len, size, ecc, mode, type, scale, out_png, err, errlen)` —
+  encode payload bytes and write a PNG. `size` -1 = automatic or 0..5;
+  `ecc` 0..3 (10/20/30/40% repair data); `mode` color or black-and-white;
+  `type` text or binary; `scale` pixels per cell unit.
+- `prism_encode_rgba(...)` — same, to an in-memory RGBA image.
+- `prism_decode_png(in_png, &out, &out_len, &out_type, err, errlen)` —
+  decode a clean PNG; the payload is only returned when its CRC-32 passes.
+- `prism_capacity_payload(size, ecc, mode)` — maximum payload bytes.
+
+The phone-camera reader (photos: glare, blur, perspective) is in `reader/`,
+with its own README.
 
 ## License
 
