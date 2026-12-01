@@ -48,7 +48,7 @@ static class Program
                 Console.WriteLine("size  cells      color-ecc0  bw-ecc0  (max payload bytes; ecc1/2/3 fit less)");
                 string[] cells = { "21x24", "29x33", "41x47", "57x66", "81x94", "113x130" };
                 for (int s = 0; s < 6; s++)
-                    Console.WriteLine($"{s}     {cells[s],-10} {Prism.CapacityPayload(s, 0, PrismMode.Color),-11} {Prism.CapacityPayload(s, 0, PrismMode.BW),-8}");
+                    Console.WriteLine($"{s}     {cells[s],-10} {Comb.CapacityPayload(s, 0, PrismMode.Color),-11} {Comb.CapacityPayload(s, 0, PrismMode.BW),-8}");
                 return 0;
             }
             if (args[0] == "encode")
@@ -97,7 +97,7 @@ static class Program
                     data = PrismSecure.Seal(data, password, keyFile != null ? LoadKey(keyFile) : null, kdf);
                     type = (int)PrismType.Binary;
                 }
-                Prism.EncodePng(data, outp, size, ecc, mode, (PrismType)type, scale);
+                Comb.EncodePng(data, outp, size, ecc, mode, (PrismType)type, scale);
                 Console.WriteLine($"wrote {outp} ({data.Length} payload bytes)");
                 return 0;
             }
@@ -185,7 +185,7 @@ static class Program
                     else { Usage(); return 2; }
                 }
                 if (inp == null) { Usage(); return 2; }
-                var res = Prism.DecodePng(inp);
+                var res = Comb.DecodePng(inp);
                 if (PrismSecure.IsSecure(res.Bytes))
                 {
                     var opened = PrismSecure.Open(res.Bytes, password);
@@ -334,7 +334,7 @@ static class Program
                 }
                 if (inp == null) { Usage(); return 2; }
                 byte[] bytes = inp.EndsWith(".png", StringComparison.OrdinalIgnoreCase)
-                    ? Prism.DecodePng(inp).Bytes
+                    ? Comb.DecodePng(inp).Bytes
                     : File.ReadAllBytes(inp);
                 var id = PrismIssuers.Identify(bytes);
                 if (id == null) { Console.WriteLine("not a signed Comb Code Secure payload"); return 0; }

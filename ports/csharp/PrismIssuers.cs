@@ -24,10 +24,13 @@ namespace PrismCode
         public string? Url { get; set; }
     }
 
+    /// <summary>Ticket-issuer identities: recognize a signed ticket's issuer from its signing key
+    /// and match fingerprints against the site's issuers list (comb-issuers.js compatible).</summary>
     public static class PrismIssuers
     {
         /* Inspect decoded payload bytes. Returns null for plain or unsigned
          * payloads, else the identity. Read-only: never decrypts. */
+        /// <summary>Identify the issuer of a decoded, signed ticket payload; null when not a signed ticket.</summary>
         public static IssuerIdentity? Identify(byte[] bytes)
         {
             if (bytes == null || bytes.Length < 5 + 65 + 64) return null;
@@ -65,6 +68,7 @@ namespace PrismCode
         }
 
         /* Loads an issuers.json file (empty list when missing or damaged). */
+        /// <summary>Load the site's issuers.json list.</summary>
         public static List<Issuer> Load(string path)
         {
             try
@@ -93,6 +97,7 @@ namespace PrismCode
             return sb.ToString();
         }
 
+        /// <summary>Find an issuer by XXXX-XXXX fingerprint.</summary>
         public static Issuer? Find(IEnumerable<Issuer> issuers, string fingerprint)
         {
             string want = Norm(fingerprint);

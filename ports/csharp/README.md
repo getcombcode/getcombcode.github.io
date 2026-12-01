@@ -104,10 +104,39 @@ CLI verbs: `issuer IN.png|IN.bin [--list issuers.json]`,
 bit-for-bit; splits and joins interoperate with the C and C++ ports and
 with the live JS module.
 
-## Not in this port (yet)
+## Library use
 
-The phone-camera reading pipeline (glare, blur, perspective — that stays on
-the website's reader pages) is being ported next.
+The public API lives in namespace `PrismCode`: `Comb` (encoder/decoder),
+`PrismSecure` (Comb Code Secure), `PrismParts` (multi-part files),
+`PrismCards` (Wi-Fi / vCard / ticket payloads) and `PrismIssuers` (ticket
+issuers). All public entry points have XML doc comments. Example
+(`examples/EncodeDecode`, run with `dotnet run --project examples/EncodeDecode`):
+
+```csharp
+using PrismCode;
+
+byte[] payload = System.Text.Encoding.UTF8.GetBytes("Hello from Comb Code");
+Comb.EncodePng(payload, "hello.png", -1, 1, PrismMode.Color, PrismType.Text, 12);
+PrismDecodeResult r = Comb.DecodePng("hello.png");
+Console.WriteLine(System.Text.Encoding.UTF8.GetString(r.Bytes));
+```
+
+### API reference (encoder/decoder, `Prism.cs`)
+
+- `Comb.Encode(payload, size, ecc, mode, type, scale)` -> `PrismImage` —
+  encode payload bytes to an in-memory image. `size` -1 = automatic or 0..5;
+  `ecc` 0..3 (10/20/30/40% repair data); mode color or black-and-white.
+- `Comb.EncodePng(payload, path, size, ecc, mode, type, scale)` — encode and
+  write a PNG file.
+- `Comb.DecodePng(path)` -> `PrismDecodeResult` — decode a clean PNG; the
+  payload is only returned when its CRC-32 passes.
+- `Comb.CapacityPayload(size, ecc, mode)` — maximum payload bytes.
+
+## Camera reader
+
+`reader/` is a separate .NET 8 project porting the phone-camera reading
+pipeline (glare, blur, perspective). It reads 722-723 of the 772 synthetic kit
+scenes with 0 wrong payloads; see `reader/README.md` for the measured counts.
 
 ## License
 
