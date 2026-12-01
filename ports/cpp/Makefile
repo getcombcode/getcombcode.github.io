@@ -51,3 +51,7 @@ clean:
 	rm -f prism *.o
 
 .PHONY: clean
+
+example: examples/encode_decode.cpp prism.o
+	$(CXX) $(CXXFLAGS) -I. -o examples/encode_decode examples/encode_decode.cpp prism.o -lz
+	./examples/encode_decode

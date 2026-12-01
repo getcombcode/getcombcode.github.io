@@ -114,10 +114,38 @@ comb-issuers.js, comb-parts.js and comb-cards.js. CLI verbs:
 bit-for-bit; splits and joins interoperate with the C and C# ports and with
 the live JS module.
 
-## Not in this port (yet)
+## Library use
 
-The phone-camera reading pipeline (glare, blur, perspective — that stays on
-the website's reader pages) is being ported next.
+The public C++ API is `prism.hpp` (encoder/decoder), `prism_secure.hpp` (Comb
+Code Secure), `prism_parts.hpp` (multi-part files), `prism_cards.hpp`
+(Wi-Fi / vCard / ticket payloads) and `prism_issuers.hpp` (ticket issuers).
+Everything lives in namespace `prism` and throws `prism::Error` on failure;
+all functions are documented at their declarations. Example
+(`examples/encode_decode.cpp`, build and run with `make example`):
+
+```cpp
+#include "prism.hpp"
+
+const std::string text = "Hello from Comb Code";
+prism::encodePng(std::vector<uint8_t>(text.begin(), text.end()),
+                 "hello.png", -1, 1, prism::MODE_COLOR, prism::TYPE_TEXT, 12);
+prism::DecodeResult r = prism::decodePng("hello.png");
+std::cout << std::string(r.bytes.begin(), r.bytes.end()) << "\n";
+```
+
+### API reference (encoder/decoder, `prism.hpp`)
+
+- `prism::encode(payload, size, ecc, mode, type, scale)` -> `prism::Image` —
+  encode payload bytes to an in-memory RGBA image. `size` -1 = automatic or
+  0..5; `ecc` 0..3 (10/20/30/40% repair data); mode color or black-and-white.
+- `prism::encodePng(payload, path, size, ecc, mode, type, scale)` — encode
+  and write a PNG file.
+- `prism::decodePng(path)` -> `prism::DecodeResult` — decode a clean PNG; the
+  payload is only returned when its CRC-32 passes.
+- `prism::capacityPayload(size, ecc, mode)` — maximum payload bytes.
+
+The phone-camera reader (photos: glare, blur, perspective) is in `reader/`,
+with its own README and a `prism_reader.hpp` wrapper.
 
 ## License
 
