@@ -24,9 +24,9 @@ Everything runs in the browser. No account, no analytics, no network calls while
 
 ## Measured results
 
-On a synthetic image set of 772 test images, Comb Code read 728, ZXing 633 and jsQR 491. Comb Code produced 0 wrong reads. These are synthetic tests, not real-camera guarantees.
+On a synthetic image set of 772 test images, Comb Code read 728 and a QR code read 633. Comb Code produced 0 wrong reads. These are synthetic tests, not real-camera guarantees.
 
-Raw capacity is 4,561 bytes for Comb Code and 2,953 bytes for a QR code. These are different measures and not a like-for-like comparison. Details and limits are on the [progress page](https://getcombcode.github.io/progress.html).
+With error correction, the largest Comb Code holds 4,071 bytes (color, 20% parity) and the largest QR code holds 2,953 bytes (version 40-L, lowest level). Details and limits are on the [progress page](https://getcombcode.github.io/progress.html).
 
 ## Use it from code
 
