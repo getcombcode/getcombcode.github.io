@@ -1,0 +1,4 @@
+*.o
+prism
+examples/encode_decode
+hello.png
