@@ -32,3 +32,7 @@ clean:
 	rm -f prism *.o
 
 .PHONY: clean
+
+example: examples/encode_decode.c prism.o
+	$(CC) $(CFLAGS) -I. -o examples/encode_decode examples/encode_decode.c prism.o -lz -lm
+	./examples/encode_decode
