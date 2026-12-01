@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "comb-code"
+version = "1.0.0"
+description = "Comb Code encoder, decoder, Comb Code Secure and photo reader."
+readme = "README.md"
+requires-python = ">=3.8"
+authors = [{ name = "Avi Shor" }]
+license = { text = "Free to use, with or without credit" }
+urls = { Homepage = "https://getcombcode.github.io/" }
+
+[project.optional-dependencies]
+reader = ["numpy", "pillow"]
+
+[tool.setuptools]
+py-modules = ["prism", "prism_secure", "prism_secure_cli"]
