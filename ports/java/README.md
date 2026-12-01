@@ -105,3 +105,61 @@ live site's `{"publicKey":{...},"privateJwk":{...}}` JSON.
   (8192 KiB t=1/t=3 and 131072 KiB t=3 vectors); Blake2b matches RFC 7693 vectors.
 - Wrong-password, tampered-code and forged-signature rejection verified both directions.
 - Full suite: 15/15 cross-compat checks pass, plus v1 parity.
+
+## Install
+
+No dependencies. Java 17+.
+
+```bash
+javac -d out src/*.java examples/EncodeDecode.java
+java -cp out EncodeDecode
+```
+
+`pom.xml` carries the package metadata (`mvn package` builds the jar from `src/`).
+
+## Example
+
+`examples/EncodeDecode.java`:
+
+```java
+byte[] payload = "Hello from Comb Code".getBytes(StandardCharsets.UTF_8);
+Comb.Code code = Comb.encode(payload, -1, 1, 0, 0, 0);
+ImageIO.write(Comb.render(code, 12), "png", new File("hello.png"));
+Comb.Decoded d = Comb.decodeImage(ImageIO.read(new File("hello.png")));
+System.out.println(new String(d.payload, StandardCharsets.UTF_8));
+```
+
+## API reference (`Comb`)
+
+- `Comb.encode(payload, size, ecc, mode, type, logo)` returns a `Comb.Code`.
+  `size` -1 is automatic, 0..5 fixed; `ecc` 0..3 is 10/20/30/40% repair data;
+  `mode` 0 color, 1 black-and-white; `type` 0 text, 1 binary; `logo` 0.
+  `Comb.encode(payload)` uses the defaults.
+- `Comb.render(code, radius)` returns a `BufferedImage`; `radius` is pixels per cell unit.
+- `Comb.decodeImage(image)` returns a `Comb.Decoded`; the payload is only returned
+  when the header CRC-4 and payload CRC-32 pass.
+- `Comb.capacity(size, ecc, mode)` returns the payload capacity.
+
+## Photo reader
+
+`src/PrismReader.java` reads codes from photos: detection, hypothesis search,
+Reed-Solomon recovery, distance-fit recovery and the page retry chain. It is a
+port of the live reader (`fast-reader.html`) and needs only the JDK.
+
+```bash
+java -cp out PrismReader scene.rgba WIDTH HEIGHT chain
+```
+
+`scene.rgba` is raw RGBA bytes. Modes: `chain` (full retry chain), `fast`
+(single worker pass), `mix` (palette-mix attempt); with no mode it runs the
+first detection stage only. The output is one JSON line with `ok`, and on
+success the payload.
+
+Limits: the reader has no `dd`, `pq` or `veil` recovery variants (the C, C++ and
+C# readers have them), canvas resizes are approximated, and there is no
+wall-clock cap. Synthetic bench scenes only, no physical-camera tests.
+
+## License
+
+Comb Code, Copyright (c) 2026 Avi Shor. Free to use, with or without credit.
+No warranty.

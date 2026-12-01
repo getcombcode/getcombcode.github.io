@@ -31,8 +31,8 @@ public final class PrismCli {
             int logo = Integer.parseInt(arg(a, "logo", "0"));
             String out = arg(a, "out", null);
             if (out == null) throw new IllegalArgumentException("need --out");
-            Prism.Code code = Prism.encode(payload, size, ecc, mode, type, logo);
-            ImageIO.write(Prism.render(code, radius), "png", new File(out));
+            Comb.Code code = Comb.encode(payload, size, ecc, mode, type, logo);
+            ImageIO.write(Comb.render(code, radius), "png", new File(out));
             String symbols = arg(a, "symbols", null);
             if (symbols != null) {
                 StringBuilder sb = new StringBuilder();
@@ -43,14 +43,14 @@ public final class PrismCli {
                 sb.append("]}");
                 Files.writeString(Paths.get(symbols), sb.toString());
             }
-            var img = Prism.render(code, radius);
+            var img = Comb.render(code, radius);
             System.out.println("wrote " + out + " (" + img.getWidth() + "x" + img.getHeight() + " px, grid "
                 + code.layout.C + "x" + code.layout.R + " cells, size " + code.size + ", mode " + mode
                 + ", ecc " + ecc + ", " + payload.length + " payload bytes)");
             System.out.println("capacity at these settings: " + code.capacity.payload + " payload bytes");
         } else if (a[0].equals("decode")) {
             String png = a[1];
-            Prism.Decoded d = Prism.decodeImage(ImageIO.read(new File(png)));
+            Comb.Decoded d = Comb.decodeImage(ImageIO.read(new File(png)));
             String out = arg(a, "out", null);
             if (out != null) {
                 Files.write(Paths.get(out), d.payload);

@@ -397,7 +397,7 @@ public final class Comb {
 
     // ---------------------------------------------------------------- render / PNG
 
-    /** Same geometry as Prism.render: hard-edged hexagons on white. */
+    /** Same geometry as Comb.render: hard-edged hexagons on white. */
     public static BufferedImage render(Code code, int r) {
         Layout l = code.layout;
         int w = (int) Math.ceil((l.W + 2 * Q) * r);
