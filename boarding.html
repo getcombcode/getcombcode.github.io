@@ -532,7 +532,7 @@ async function renderPassenger(){
 window.addEventListener('online',()=>{if(cur==='pass')renderPassenger()});window.addEventListener('offline',()=>{if(cur==='pass')renderPassenger()});
 $('pDemo').onclick=async()=>{const f=formVals({pnr:randPnr()});const r=await sealPass(f);savePass(r.env,r.d);renderPassenger()};
 $('pDel').onclick=()=>{const c=LS.get('bpCur');LS.set('bpPasses',passes().filter(x=>x!==c));LS.set('bpCur',null);renderPassenger()};
-async function readFileToEnv(f){const bm=await createImageBitmap(f),c=document.createElement('canvas');c.width=bm.width;c.height=bm.height;c.getContext('2d').drawImage(bm,0,0);return Prism.readImage(c.getContext('2d').getImageData(0,0,c.width,c.height)).bytes}
+async function readFileToEnv(f){const bm=await createImageBitmap(f),c=document.createElement('canvas');c.width=bm.width;c.height=bm.height;{const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(bm,0,0)}return Prism.readImage(c.getContext('2d').getImageData(0,0,c.width,c.height)).bytes}
 async function parsePayloadFromEnv(env){const {p}=await openEnv(env);if(!p)throw Error('bad')}
 /* ---- gate ---- */
 const gcfg=()=>({code:$('gCode').value.trim().toUpperCase(),no:String(parseInt($('gNo').value,10)||0),date:$('gDate').value});
