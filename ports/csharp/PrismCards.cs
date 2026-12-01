@@ -8,6 +8,7 @@ using System.Text.RegularExpressions;
 
 namespace PrismCode
 {
+    /// <summary>Parsed Wi-Fi card fields (WIFI: payload).</summary>
     public sealed class WifiCard
     {
         public string Ssid = "";
@@ -16,12 +17,14 @@ namespace PrismCode
         public bool Hidden;
     }
 
+    /// <summary>Parsed contact-card fields (vCard 3.0 payload).</summary>
     public sealed class VCard
     {
         public string Name = "", Org = "", Title = "", Addr = "", Note = "";
         public List<string> Phones = new(), Emails = new(), Urls = new();
     }
 
+    /// <summary>Parsed expiring-ticket fields (PRISM-TICKET/1 payload).</summary>
     public sealed class TicketCard
     {
         public long ExpiryMs;
@@ -30,12 +33,15 @@ namespace PrismCode
 
     public enum CardKind { None, Ticket, Wifi, VCard }
 
+    /// <summary>Builds and parses the site's Wi-Fi, vCard 3.0 contact-card and expiring-ticket
+    /// payloads, byte-identical to the live comb-cards.js (escaping included).</summary>
     public static class PrismCards
     {
         /* ---------- Wi-Fi ---------- */
 
         static string EscWifi(string s) => Regex.Replace(s, "([\\\\;,:\"'])", "\\$1");
 
+        /// <summary>Build a Wi-Fi payload (WIFI:S:...;T:...;P:...;H:...;;).</summary>
         public static string WifiPayload(string ssid, string sec = "WPA", string pass = "", bool hidden = false)
         {
             string t = string.IsNullOrEmpty(sec) ? "WPA" : sec;
@@ -47,6 +53,7 @@ namespace PrismCode
             return sb.ToString();
         }
 
+        /// <summary>Parse a Wi-Fi payload.</summary>
         public static bool TryParseWifi(string text, out WifiCard card)
         {
             card = null!;
@@ -91,6 +98,7 @@ namespace PrismCode
 
         static string EscV(string s) => s.Replace("\\", "\\\\").Replace("\n", "\\n").Replace(",", "\\,").Replace(";", "\\;");
 
+        /// <summary>Build a vCard 3.0 contact-card payload.</summary>
         public static string VCardPayload(string name, string org = "", string title = "",
             string phone = "", string email = "", string url = "", string addr = "", string note = "")
         {
@@ -116,6 +124,7 @@ namespace PrismCode
         static string UnescV(string s) =>
             Regex.Replace(s.Replace("\\n", "\n").Replace("\\N", "\n"), "\\\\([,;\\\\])", "$1");
 
+        /// <summary>Parse a vCard 3.0 contact-card payload.</summary>
         public static bool TryParseVCard(string text, out VCard card)
         {
             card = null!;
@@ -148,9 +157,11 @@ namespace PrismCode
 
         /* ---------- ticket ---------- */
 
+        /// <summary>Build an expiring-ticket payload (expiry in milliseconds since the Unix epoch).</summary>
         public static string TicketPayload(long expiryMs, string text) =>
             "PRISM-TICKET/1\nEXP:" + (expiryMs / 1000) + "\n" + (text ?? "").Trim();
 
+        /// <summary>Parse an expiring-ticket payload.</summary>
         public static bool TryParseTicket(string text, out TicketCard card)
         {
             card = null!;
@@ -161,6 +172,7 @@ namespace PrismCode
             return true;
         }
 
+        /// <summary>Detect which card kind a decoded text payload holds.</summary>
         public static CardKind Detect(string text)
         {
             if (string.IsNullOrEmpty(text)) return CardKind.None;

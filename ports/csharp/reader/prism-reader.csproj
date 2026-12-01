@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <AssemblyName>prism-reader</AssemblyName>
+    <RootNamespace>Prism.Reader</RootNamespace>
+    <Product>Comb Code</Product>
+    <Authors>Avi Shor</Authors>
+    <Description>Comb Code camera reader: detection, hypothesis search and the full retry chain for photos (C# / .NET 8).</Description>
+    <!-- bit-exactness with the verified C port requires strict IEEE double
+         semantics: no FMA contraction, no reassociation -->
+    <Optimize>true</Optimize>
+  </PropertyGroup>
+
+</Project>

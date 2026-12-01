@@ -19,12 +19,14 @@ using System.Text;
 
 namespace PrismCode
 {
+    /// <summary>An ECDSA P-256 signing key: raw 0x04|X|Y public key plus JWK private key.</summary>
     public sealed class PrismSigningKey
     {
         public byte[] PublicKey = Array.Empty<byte>(); // 65 bytes, 0x04 | X | Y
         public string PrivateJwk = "";                 // JWK JSON, as on the site
     }
 
+    /// <summary>Result of opening a secure envelope: payload, signature state and signer fingerprint.</summary>
     public sealed class PrismSecureResult
     {
         public bool Secure, Encrypted, Signed;
@@ -37,6 +39,9 @@ namespace PrismCode
         public int Version;
     }
 
+    /// <summary>Comb Code Secure (envelope v2, reads v1): AES-256-GCM payload locking with Argon2id
+    /// (128 MiB, 3 passes, RFC 9106) or PBKDF2-SHA256 (600,000 rounds), and ECDSA P-256 / SHA-256
+    /// signing with the site's key formats and XXXX-XXXX fingerprints.</summary>
     public static class PrismSecure
     {
         private static readonly byte[] MAGIC = { 0x50, 0x53, 0x43 }; // "PSC"
@@ -78,6 +83,7 @@ namespace PrismCode
             finally { Array.Clear(pw); }
         }
 
+        /// <summary>Generate a new ECDSA P-256 signing key.</summary>
         public static PrismSigningKey GenerateSigningKey()
         {
             using var ec = ECDsa.Create(ECCurve.NamedCurves.nistP256);
@@ -118,6 +124,7 @@ namespace PrismCode
             return ec;
         }
 
+        /// <summary>XXXX-XXXX fingerprint of a raw 65-byte public key.</summary>
         public static string Fingerprint(byte[] publicKey65)
         {
             byte[] h = SHA256.HashData(publicKey65);
@@ -131,6 +138,7 @@ namespace PrismCode
         }
 
         /// <summary>Seal payload bytes: lock with a password and/or sign. kdf: "argon2id" (default) or "pbkdf2".</summary>
+        /// <summary>Seal a payload into a secure envelope, optionally password-locked and/or signed.</summary>
         public static byte[] Seal(byte[] payload, string? password = null, PrismSigningKey? signWith = null, string kdf = "argon2id")
         {
             if (password == null && signWith == null)
@@ -162,15 +170,18 @@ namespace PrismCode
             }
         }
 
+        /// <summary>True when the bytes are a Comb Code Secure envelope.</summary>
         public static bool IsSecure(byte[] b) =>
             b.Length >= 6 && b[0] == MAGIC[0] && b[1] == MAGIC[1] && b[2] == MAGIC[2] &&
             (b[3] == 1 || b[3] == 2) && (b[4] & ~3) == 0;
 
+        /// <summary>Report whether the bytes are a secure envelope, locked and/or signed, without opening it.</summary>
         public static (bool secure, bool encrypted, bool signed) Inspect(byte[] b) =>
             !IsSecure(b) ? (false, false, false) : (true, (b[4] & F_ENC) != 0, (b[4] & F_SIG) != 0);
 
         /// <summary>Random passphrase: 7 groups of 4 from a 32-symbol alphabet = 140 bits
         /// of entropy (32 symbols = exactly 5 bits each, so no modulo bias).</summary>
+        /// <summary>Generate a memorable passphrase in the site's wordlist format.</summary>
         public static string GeneratePassphrase()
         {
             const string ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -191,6 +202,7 @@ namespace PrismCode
         private static readonly string[] COMMON_WORDS = { "password", "passw0rd", "qwerty", "letmein", "welcome", "admin", "iloveyou", "monkey", "dragon", "football", "baseball", "shalom", "israel", "master", "login", "abc123", "prism", "secret", "hello", "test", "summer", "winter", "sunshine", "princess", "trustno1", "whatever", "google", "avi", "1234", "asdf", "zxcv", "love", "god", "cohen", "levi" };
 
         /// <summary>Strength estimate in bits, same heuristic as the site (deliberately cautious).</summary>
+        /// <summary>The site's password strength meter: entropy bits, 0..4 level, label and warnings.</summary>
         public static (int bits, int level, string label, string[] warnings) Strength(string pw)
         {
             var warnings = new List<string>();
@@ -226,6 +238,8 @@ namespace PrismCode
         }
 
         /// <summary>Open a sealed payload. Plain (non-secure) payloads come back unchanged.</summary>
+        /// <summary>Open a secure envelope. A locked envelope needs <paramref name="password"/>;
+        /// pass <paramref name="trustedFingerprints"/> to verify the signer.</summary>
         public static PrismSecureResult Open(byte[] bytes, string? password = null, string[]? trustedFingerprints = null)
         {
             var outp = new PrismSecureResult();

@@ -7,9 +7,12 @@ using System.Collections.Generic;
 
 namespace PrismCode
 {
+    /// <summary>Code mode: 8-color or black-and-white.</summary>
     public enum PrismMode { Color = 0, BW = 1 }
+    /// <summary>Payload type stored in the code header.</summary>
     public enum PrismType { Text = 0, Binary = 1 }
 
+    /// <summary>Thrown on any encode/decode failure; the message is a human-readable reason.</summary>
     public class PrismException : Exception
     {
         public PrismException(string message) : base(message) { }
@@ -27,6 +30,8 @@ namespace PrismCode
         public int Type, Size, Ecc, Mode;
     }
 
+    /// <summary>Comb Code encoder and clean-image decoder, byte-exact with the live JavaScript.
+    /// A decode only returns a payload when its header CRC and payload CRC-32 pass.</summary>
     public static class Comb
     {
         /* -------------------------------------------------------- constants */
@@ -177,6 +182,7 @@ namespace PrismCode
         }
 
         /* ------------------------------------------------------------ CRC */
+        /// <summary>CRC-32 (IEEE) of the first <paramref name="len"/> bytes.</summary>
         public static uint Crc32(byte[] bytes, int len)
         {
             uint c = 0xFFFFFFFFu;
@@ -297,6 +303,7 @@ namespace PrismCode
         }
 
         /// <summary>Maximum payload bytes for a size (0..5), ecc (0..3) and mode.</summary>
+        /// <summary>Maximum payload bytes for a size (0..5), repair level (0..3 = 10/20/30/40%) and mode.</summary>
         public static int CapacityPayload(int size, int ecc, PrismMode mode) =>
             CapacityOf(size, ecc, (int)mode).Payload;
 
@@ -393,6 +400,8 @@ namespace PrismCode
 
         /* ----------------------------------------------------------- render */
         /// <summary>Encode payload bytes to an in-memory RGBA image.</summary>
+        /// <summary>Encode payload bytes to an in-memory image. <paramref name="size"/> -1 = automatic
+        /// or 0..5; <paramref name="ecc"/> 0..3; <paramref name="scale"/> pixels per cell unit (live default 12).</summary>
         public static PrismImage Encode(byte[] payload, int size = -1, int ecc = 1,
                                         PrismMode mode = PrismMode.Color, PrismType type = PrismType.Text,
                                         int scale = 12)
@@ -452,6 +461,7 @@ namespace PrismCode
         }
 
         /// <summary>Encode and write a PNG file.</summary>
+        /// <summary>Encode payload bytes and write a PNG file.</summary>
         public static void EncodePng(byte[] payload, string path, int size = -1, int ecc = 1,
                                      PrismMode mode = PrismMode.Color, PrismType type = PrismType.Text,
                                      int scale = 12) =>
@@ -572,6 +582,8 @@ namespace PrismCode
         /// Decode a Comb code from a clean PNG (encoder output; not the robust
         /// camera pipeline). CRC32 verified. Throws PrismException on failure.
         /// </summary>
+        /// <summary>Decode a clean PNG produced by an encoder. For the phone-camera pipeline
+        /// (glare, blur, perspective) see the reader project in reader/.</summary>
         public static PrismDecodeResult DecodePng(string path)
         {
             var img = Png.Read(path);

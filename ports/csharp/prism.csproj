@@ -7,6 +7,15 @@
     <Nullable>enable</Nullable>
     <AssemblyName>prism</AssemblyName>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <Product>Comb Code</Product>
+    <Authors>Avi Shor</Authors>
+    <Description>Comb Code encoder, decoder, Comb Code Secure, multi-part files and card payloads (C# / .NET 8).</Description>
   </PropertyGroup>
+
+  <!-- The camera reader (reader/) and the examples are separate projects. -->
+  <ItemGroup>
+    <Compile Remove="reader/**" />
+    <Compile Remove="examples/**" />
+  </ItemGroup>
 
 </Project>

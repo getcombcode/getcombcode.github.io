@@ -6,6 +6,7 @@ using System.Text;
 
 namespace PrismCode
 {
+    /// <summary>Split plan for a file: per-part payload room, part count and cleaned name.</summary>
     public sealed class PartsPlan
     {
         public int Room;
@@ -13,6 +14,7 @@ namespace PrismCode
         public string Name = "";
     }
 
+    /// <summary>Decoded PPT1 part: file id, position, whole-file length/CRC-32, name and chunk bytes.</summary>
     public sealed class PartInfo
     {
         public string Id = "";
@@ -22,6 +24,8 @@ namespace PrismCode
         public byte[] Chunk = Array.Empty<byte>();
     }
 
+    /// <summary>Multi-part files (PPT1 payloads), byte-compatible with the live comb-parts.js.
+    /// Parts are encoded at 30% repair data, color mode.</summary>
     public static class PrismParts
     {
         public const int PartsEcc = 2; // parts are encoded at 30% repair data, color mode
@@ -85,16 +89,18 @@ namespace PrismCode
 
         static int Overhead(int nameLen) => 4 + 4 + 2 + 2 + 4 + 4 + 1 + nameLen + 4;
 
+        /// <summary>Compute the split plan for <paramref name="len"/> bytes at code size 2..5.</summary>
         public static PartsPlan Plan(long len, string name, int codeSize)
         {
             byte[] nb = NameBytes(name);
-            int room = Prism.CapacityPayload(codeSize, PartsEcc, PrismMode.Color) - Overhead(nb.Length);
+            int room = Comb.CapacityPayload(codeSize, PartsEcc, PrismMode.Color) - Overhead(nb.Length);
             if (room < 64) throw new InvalidOperationException("Part size too small");
             long total = Math.Max(1, (len + room - 1) / room);
             if (total > 65535) throw new InvalidOperationException("File is too big for this part size");
             return new PartsPlan { Room = room, Total = (int)total, Name = Encoding.UTF8.GetString(nb) };
         }
 
+        /// <summary>Split a file into PPT1 part payloads, ready to encode one code each.</summary>
         public static byte[][] Split(byte[] bytes, string name, int codeSize)
         {
             var plan = Plan(bytes.Length, name, codeSize);
@@ -124,6 +130,8 @@ namespace PrismCode
         }
 
         // ok: info set. notPart: not a part. bad: damaged part (site's message).
+        /// <summary>Parse one PPT1 payload. <paramref name="notPart"/> is true when the bytes are not a part at all;
+        /// <paramref name="bad"/> carries the reason for a damaged part.</summary>
         public static bool TryParse(byte[] b, out PartInfo info, out bool notPart, out string bad)
         {
             info = null!; notPart = false; bad = null!;
@@ -152,6 +160,7 @@ namespace PrismCode
 
     public enum PartAddStatus { NotPart, Bad, OtherFile, Duplicate, New, Complete }
 
+    /// <summary>Outcome of adding one part to a <see cref="PartsAssembler"/>, with the site's user-facing message.</summary>
     public sealed class PartAddResult
     {
         public PartAddStatus Status;
@@ -159,6 +168,8 @@ namespace PrismCode
         public string Message = "";
     }
 
+    /// <summary>Reassembles a file from its parts in any order: detects duplicates, parts of another
+    /// file and damaged parts, and verifies the whole-file CRC-32.</summary>
     public sealed class PartsAssembler
     {
         string _id = null!;
@@ -172,6 +183,7 @@ namespace PrismCode
         public int Total => _total;
         public string Name => _name;
 
+        /// <summary>Add one decoded part payload.</summary>
         public PartAddResult Add(byte[] bytes)
         {
             if (!PrismParts.TryParse(bytes, out var p, out bool notPart, out string bad))
@@ -196,6 +208,7 @@ namespace PrismCode
             return new PartAddResult { Status = _have == _total ? PartAddStatus.Complete : PartAddStatus.New, N = p.N };
         }
 
+        /// <summary>Return the reassembled file once all parts are present; throws otherwise.</summary>
         public byte[] Finish()
         {
             if (_have != _total) throw new InvalidOperationException("Parts are still missing.");
