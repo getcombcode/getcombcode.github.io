@@ -9,7 +9,8 @@ function gauss(r){var u=1-r(),v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(6.
 var COS=new Float64Array(T/2),SIN=new Float64Array(T/2),REV=new Uint16Array(T);
 (function(){for(var i=0;i<T/2;i++){COS[i]=Math.cos(2*Math.PI*i/T);SIN[i]=Math.sin(2*Math.PI*i/T)}
  for(var j=0;j<T;j++){var r=0,x=j;for(var b=0;b<7;b++){r=(r<<1)|(x&1);x>>=1}REV[j]=r}})();
-function fft1(re,im,off,stride,inv){var n=T,i,j,tr,ti;var ar=new Float64Array(n),ai=new Float64Array(n);
+var AR=new Float64Array(T),AI=new Float64Array(T);
+function fft1(re,im,off,stride,inv){var n=T,i,j,tr,ti;var ar=AR,ai=AI;
  for(i=0;i<n;i++){j=REV[i];ar[j]=re[off+i*stride];ai[j]=im[off+i*stride]}
  for(var len=2;len<=n;len<<=1){var half=len>>1,step=n/len;for(i=0;i<n;i+=len){for(j=0;j<half;j++){var wr=COS[j*step],wi=inv?SIN[j*step]:-SIN[j*step];
   var a=i+j,b=a+half;tr=ar[b]*wr-ai[b]*wi;ti=ar[b]*wi+ai[b]*wr;ar[b]=ar[a]-tr;ai[b]=ai[a]-ti;ar[a]+=tr;ai[a]+=ti}}}
@@ -43,6 +44,18 @@ function scheme(){if(S)return S;var rng=mulberry32(SEED),R=bandField(rng),B=[];f
  S={R:R,B:B,cR:conjF(R),cB:B.map(conjF)};return S}
 function xcorr(E,cp){var re=new Float64Array(T*T),im=new Float64Array(T*T),i;for(i=0;i<T*T;i++)re[i]=E[i];fft2(re,im,false);
  for(i=0;i<T*T;i++){var a=re[i],b=im[i];re[i]=a*cp.re[i]-b*cp.im[i];im[i]=a*cp.im[i]+b*cp.re[i]}fft2(re,im,true);var o=new Float32Array(T*T);for(i=0;i<T*T;i++)o[i]=re[i];return o}
+
+function xcorr2(E1,E2,cp){var re=new Float64Array(T*T),im=new Float64Array(T*T),i;for(i=0;i<T*T;i++){re[i]=E1[i];im[i]=E2[i]}fft2(re,im,false);
+ var r2=new Float64Array(T*T),i2=new Float64Array(T*T);
+ for(var y=0;y<T;y++)for(var x=0;x<T;x++){i=y*T+x;var j=((T-y)%T)*T+((T-x)%T);var ar=.5*(re[i]+re[j]),ai=.5*(im[i]-im[j]),br=.5*(im[i]+im[j]),bi=-.5*(re[i]-re[j]);
+  var p1r=ar*cp.re[i]-ai*cp.im[i],p1i=ar*cp.im[i]+ai*cp.re[i],p2r=br*cp.re[i]-bi*cp.im[i],p2i=br*cp.im[i]+bi*cp.re[i];r2[i]=p1r-p2i;i2[i]=p1i+p2r}
+ fft2(r2,i2,true);var o1=new Float32Array(T*T),o2=new Float32Array(T*T);for(i=0;i<T*T;i++){o1[i]=r2[i];o2[i]=i2[i]}return [o1,o2]}
+
+function xcorrPairs(E,cps){var re=new Float64Array(T*T),im=new Float64Array(T*T),i,out=[];for(i=0;i<T*T;i++)re[i]=E[i];fft2(re,im,false);
+ for(var g=0;g<cps.length;g+=2){var a=cps[g],b=cps[g+1],r2=new Float64Array(T*T),i2=new Float64Array(T*T);
+  for(i=0;i<T*T;i++){var p1r=re[i]*a.re[i]-im[i]*a.im[i],p1i=re[i]*a.im[i]+im[i]*a.re[i];if(b){var p2r=re[i]*b.re[i]-im[i]*b.im[i],p2i=re[i]*b.im[i]+im[i]*b.re[i];r2[i]=p1r-p2i;i2[i]=p1i+p2r}else{r2[i]=p1r;i2[i]=p1i}}
+  fft2(r2,i2,true);var o1=new Float32Array(T*T);for(i=0;i<T*T;i++)o1[i]=r2[i];out.push(o1);if(b){var o2=new Float32Array(T*T);for(i=0;i<T*T;i++)o2[i]=i2[i];out.push(o2)}}
+ return out}
 function tile(d4){var s=scheme(),sy=rsEncode(d4),M=new Float32Array(s.R),g,y,x;
  for(g=0;g<sy.length;g++){var dy=SP*(sy[g]>>4),dx=SP*(sy[g]&15);for(y=0;y<T;y++)for(x=0;x<T;x++)M[((y+dy)%T)*T+(x+dx)%T]+=s.B[g][y*T+x]}
  var v=0;for(var i=0;i<T*T;i++)v+=M[i]*M[i];v=Math.sqrt(v/(T*T));for(i=0;i<T*T;i++)M[i]/=v;return M}
@@ -76,8 +89,10 @@ function highpass(L){var r=15,o=new Float32Array(W*H),t=new Float32Array(W*H),x,
 var HANN=(function(){var h=new Float32Array(T);for(var i=0;i<T;i++)h[i]=.5-.5*Math.cos(2*Math.PI*i/(T-1));return h})();
 function refine(Lh,iters){var s=scheme(),th=H/T,tw=W/T,it;
  for(it=0;it<iters;it++){var pts=[],dsp=[],wts=[],i,j,y,x;
-  for(i=0;i<th;i++)for(j=0;j<tw;j++){var B=new Float32Array(T*T);for(y=0;y<T;y++)for(x=0;x<T;x++)B[y*T+x]=Lh[(i*T+y)*W+j*T+x]*HANN[y]*HANN[x];
-   var c=xcorr(B,s.cR),mean=0,sd=0,best=-1e30,bk=0,bl=0;for(y=0;y<T*T;y++)mean+=c[y];mean/=T*T;for(y=0;y<T*T;y++)sd+=(c[y]-mean)*(c[y]-mean);sd=Math.sqrt(sd/(T*T))+1e-6;
+  var CC=[];for(var ti2=0;ti2<th*tw;ti2+=2){var Ba=[],Bb=[];for(var half=0;half<2;half++){var tt=ti2+half,B=new Float32Array(T*T);if(tt<th*tw){var ii=(tt/tw)|0,jj=tt%tw;for(y=0;y<T;y++)for(x=0;x<T;x++)B[y*T+x]=Lh[(ii*T+y)*W+jj*T+x]*HANN[y]*HANN[x]}(half?Bb:Ba).push(B)}
+   var pr=xcorr2(Ba[0],Bb[0],s.cR);CC.push(pr[0]);CC.push(pr[1])}
+  for(i=0;i<th;i++)for(j=0;j<tw;j++){
+   var c=CC[i*tw+j],mean=0,sd=0,best=-1e30,bk=0,bl=0;for(y=0;y<T*T;y++)mean+=c[y];mean/=T*T;for(y=0;y<T*T;y++)sd+=(c[y]-mean)*(c[y]-mean);sd=Math.sqrt(sd/(T*T))+1e-6;
    for(var dy=-SEARCH;dy<=SEARCH;dy++)for(var dx=-SEARCH;dx<=SEARCH;dx++){var v=c[((dy+T)%T)*T+(dx+T)%T];if(v>best){best=v;bk=dy;bl=dx}}
    function at(a,b){return c[((a+T)%T)*T+(b+T)%T]}
    var m=at(bk,bl),sy=bk,sx=bl,dd=at(bk-1,bl)-2*m+at(bk+1,bl);if(dd!==0)sy+=.5*(at(bk-1,bl)-at(bk+1,bl))/dd;dd=at(bk,bl-1)-2*m+at(bk,bl+1);if(dd!==0)sx+=.5*(at(bk,bl-1)-at(bk,bl+1))/dd;
@@ -99,14 +114,18 @@ var ROB=!(typeof process!=='undefined'&&process.env.ROB==='0');
 function weights(Lh,satR){var n=W*H,sq=new Float32Array(n),i;for(i=0;i<n;i++)sq[i]=Lh[i]*Lh[i];var v=boxBlur(sq,W,H,10),sm=boxBlur(satR,W,H,6),smp=[];
  for(i=0;i<n;i+=37)smp.push(v[i]);smp.sort(function(a,b){return a-b});var med=smp[smp.length>>1]+1e-6,wt=new Float32Array(n);
  for(i=0;i<n;i++){wt[i]=sm[i]>.02?0:1/(v[i]+.5*med)}return wt}
-function frameTile(rgba,w,h,corners,doRefine,chroma,signLock){var g=toGray(rgba,w,h,chroma),L=rectify(g,w,h,corners),Lh=highpass(L),satR=null;
- if(ROB){var sg=new Float32Array(w*h);for(var q=0;q<w*h;q++)sg[q]=Math.max(rgba[q*4],rgba[q*4+1],rgba[q*4+2])>=250?1:0;satR=rectify(sg,w,h,corners)}
+var FC={k:null,Lh:null,satR:null};
+function frameTile(rgba,w,h,corners,doRefine,chroma,signLock){var key=w+'x'+h+JSON.stringify(corners)+(chroma?'c':''),Lh,satR=null;
+ if(FC.k===key&&FC.rgba===rgba){Lh=FC.Lh;satR=FC.satR}else{var g=toGray(rgba,w,h,chroma),L=rectify(g,w,h,corners);Lh=highpass(L);
+  if(ROB){var sg=new Float32Array(w*h);for(var q=0;q<w*h;q++)sg[q]=Math.max(rgba[q*4],rgba[q*4+1],rgba[q*4+2])>=250?1:0;satR=rectify(sg,w,h,corners)}
+  FC={k:key,rgba:rgba,Lh:Lh,satR:satR}}
  if(doRefine!==false)Lh=refine(Lh,2);
  var wt=ROB?weights(Lh,satR):null;if(wt){for(var z=0;z<W*H;z++)if(wt[z]===0)Lh[z]=0}
  var E=fold(Lh,wt),c=xcorr(E,scheme().cR),bi=0,bv=-1e30;for(var i=0;i<T*T;i++){var cv=signLock?Math.abs(c[i]):c[i];if(cv>bv){bv=cv;bi=i}}var sg=signLock&&c[bi]<0?-1:1;
  var ky=(bi/T)|0,kx=bi%T,Es=new Float32Array(T*T);for(var y=0;y<T;y++)for(var x=0;x<T;x++)Es[y*T+x]=sg*E[((y+ky)%T)*T+(x+kx)%T];return Es}
 function readTile(Es){var s=scheme(),allS=[],allC=[];
- for(var g=0;g<GMAX;g++){var c=xcorr(Es,s.cB[g]),vals=new Float32Array(GRID*GRID),mean=0,sd=0,a,b;
+ var CS=xcorrPairs(Es,s.cB);
+ for(var g=0;g<GMAX;g++){var c=CS[g],vals=new Float32Array(GRID*GRID),mean=0,sd=0,a,b;
   for(a=0;a<GRID;a++)for(b=0;b<GRID;b++){var mx=-1e30;for(var dy=-1;dy<=1;dy++)for(var dx=-1;dx<=1;dx++){var v=c[((SP*a+dy+T)%T)*T+(SP*b+dx+T)%T];if(v>mx)mx=v}vals[a*GRID+b]=mx;mean+=mx}
   mean/=GRID*GRID;for(a=0;a<vals.length;a++)sd+=(vals[a]-mean)*(vals[a]-mean);sd=Math.sqrt(sd/vals.length)+1e-9;
   var b1=0,b2=-1;for(a=1;a<vals.length;a++){if(vals[a]>vals[b1]){b2=b1;b1=a}else if(b2<0||vals[a]>vals[b2])b2=a}
