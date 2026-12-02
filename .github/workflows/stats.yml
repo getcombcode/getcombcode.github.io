@@ -1,7 +1,7 @@
 name: stats-refresh
 on:
   schedule:
-    - cron: "17 3 * * *"
+    - cron: "*/30 * * * *"
   workflow_dispatch: {}
 permissions:
   contents: read
