@@ -16,7 +16,7 @@ a.dl{display:block;text-align:center;padding:13px;border-radius:12px;background:
 <label class="up" for="fi">Choose a picture</label><input type="file" id="fi" accept="image/*,.heic,.heif" hidden>
 <div class="cap" id="fn">JPEG, PNG or HEIC. It is cropped to 4:3.</div>
 <label for="cd">Code (up to 12 characters: letters, numbers, basic symbols)</label><input type="text" id="cd" maxlength="12" value="Avi7" autocomplete="off"><div class="cap" id="cc">4 characters: needs about strength 2.</div>
-<label for="am">Strength: <span id="av">2.0</span> (lower is harder to see and harder to read)</label><input type="range" id="am" min="0.5" max="8" step="0.25" value="2">
+<label for="bd">Reading distance</label><select id="bd" style="width:100%;padding:10px;border-radius:10px;border:1px solid #ccc;font:inherit"><option value="0">Near: finest grain, least visible</option><option value="1">Far: coarser grain, reads from farther (a little easier to see)</option></select><label for="am">Strength: <span id="av">2.0</span> (lower is harder to see and harder to read)</label><input type="range" id="am" min="0.5" max="8" step="0.25" value="2">
 <label style="font-weight:400"><input type="checkbox" id="fr" checked> Add the scan frame to the picture (recommended: lets the scanner lock on by itself)</label><button class="b" id="go" disabled>Make marked picture</button>
 <div id="mo" hidden><canvas id="mc"></canvas><button class="b g" id="fs">Show full screen for scanning</button><div class="cap" id="mr"></div><a class="dl" id="dl" download="marked.png">Download PNG</a><div class="cap">Full screen adds a white frame around the picture so the scanner can lock onto it by itself. Show this picture full size on a screen, then scan it from the Scan tab with another phone. Save as PNG; JPEG or chat apps may weaken the mark.</div></div>
 </section>
@@ -43,7 +43,7 @@ $('am').oninput=function(){touched=true;var v=+this.value;$('av').textContent=v.
 var A=64,fcan=null;
 function frameCanvas(pic){var k=pic.width/W,FW=Math.round((W+2*A+64)*k),FH=Math.round((H+2*A+64)*k),c=document.createElement('canvas');c.width=FW;c.height=FH;var x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,FW,FH);x.fillStyle='#fff';x.fillRect(32*k,32*k,(W+2*A)*k,(H+2*A)*k);x.fillStyle='#000';x.fillRect(56*k,56*k,(W+2*A-48)*k,(H+2*A-48)*k);x.drawImage(pic,(32+A)*k,(32+A)*k);return c}
 $('go').onclick=function(){if(!src)return;var raw=($('cd').value||'').replace(/[^\x20-\x7e]/g,''),k=kOf(Math.max(raw.length,1)),d=[];for(var i=0;i<k;i++)d.push(i<raw.length?raw.charCodeAt(i)&255:0);
- var b=$('go');b.disabled=true;b.textContent='Working...';setTimeout(function(){var BW=src.width,BH=src.height,sc=document.createElement('canvas');sc.width=W;sc.height=H;var sx=sc.getContext('2d');sx.imageSmoothingQuality='high';sx.drawImage(src,0,0,W,H);var sid=sx.getImageData(0,0,W,H),out=new Float32Array(W*H);S.embed(sid.data,d,+$('am').value,true,false,out);
+ var b=$('go');b.disabled=true;b.textContent='Working...';setTimeout(function(){var BW=src.width,BH=src.height,sc=document.createElement('canvas');sc.width=W;sc.height=H;var sx=sc.getContext('2d');sx.imageSmoothingQuality='high';sx.drawImage(src,0,0,W,H);var sid=sx.getImageData(0,0,W,H),out=new Float32Array(W*H);S.setBand(+$('bd').value);S.embed(sid.data,d,+$('am').value,true,false,out);
   var bx=src.getContext('2d'),bid=bx.getImageData(0,0,BW,BH),bd=bid.data,r=W/BW,q=0,y,xx,c;
   for(y=0;y<BH;y++){var v=(y+.5)*r-.5,y0=Math.floor(v),fy=v-y0,ya=Math.max(0,Math.min(H-1,y0)),yb=Math.max(0,Math.min(H-1,y0+1));
    for(xx=0;xx<BW;xx++){var u=(xx+.5)*r-.5,x0=Math.floor(u),fx=u-x0,xa=Math.max(0,Math.min(W-1,x0)),xb=Math.max(0,Math.min(W-1,x0+1)),
@@ -57,9 +57,12 @@ $('go').onclick=function(){if(!src)return;var raw=($('cd').value||'').replace(/[
 var stream=null,vid=null,timer=null,busy=false,avg=null,nfr=0,single=0,MAXN=10;
 function guide(w,h){var gw=Math.min(.92*w,.92*h*4/3),gh=gw*3/4,x=(w-gw)/2,y=(h-gh)/2;return {x:x,y:y,w:gw,h:gh,c:[[x,y],[x+gw,y],[x+gw,y+gh],[x,y+gh]]}}
 function show(r,frames){var txt=r.ok?String.fromCharCode.apply(null,r.data.filter(function(v){return v}).map(function(v){return v})):'';$('rs').className='res '+(r.ok?'ok':'');$('rs').textContent=r.ok?'Code: '+txt:'Reading...';$('st').textContent=(r.ok?'Read from ':'Frames used: ')+frames+(r.ok?' frame(s). ':'. ')+(r.ok?'Slots: '+r.k+'.':'Reading...')}
-function addFrame(rgba,w,h,corners){var Es=S.frameTile(rgba,w,h,corners,true),r1=S.readTile(Es);
- if(!avg){avg=new Float32Array(Es.length);nfr=0}nfr=Math.min(nfr+1,MAXN);for(var i=0;i<avg.length;i++)avg[i]+=(Es[i]-avg[i])/nfr;
- var r2=S.readTile(avg);return r1.ok?{r:r1,n:1}:{r:r2,n:nfr}}
+var avgB=[null,null];
+function addFrame(rgba,w,h,corners){var best=null;
+ for(var bi=0;bi<S.BANDS.length;bi++){S.setBand(bi);var Es=S.frameTile(rgba,w,h,corners,true),r1=S.readTile(Es);if(r1.ok){return {r:r1,n:1}}
+  if(!avgB[bi]){avgB[bi]=new Float32Array(Es.length);avgB[bi].n=0}var A=avgB[bi];A.n=Math.min(A.n+1,MAXN);for(var i=0;i<A.length;i++)A[i]+=(Es[i]-A[i])/A.n;
+  var r2=S.readTile(A);if(r2.ok)return {r:r2,n:A.n};best=best||{r:r2,n:A.n}}
+ return best}
 var tr={c:null,miss:99},lastFr=null,lastW=0,lastH=0,tm2=null,searchSince=0;
 function track(dq){if(dq){if(tr.c){var dx=0,dy=0,i;for(i=0;i<4;i++){dx+=dq[i][0]-tr.c[i][0];dy+=dq[i][1]-tr.c[i][1]}var jump=Math.hypot(dx/4,dy/4),dg=Math.hypot(dq[2][0]-dq[0][0],dq[2][1]-dq[0][1]);
    if(jump>.15*dg)tr.c=dq;else tr.c=tr.c.map(function(p,i){return [p[0]+(dq[i][0]-p[0])*.5,p[1]+(dq[i][1]-p[1])*.5]})}else tr.c=dq;tr.miss=0}else tr.miss++;
@@ -78,10 +81,10 @@ function decodeLoop(){if(!stream)return;tm2=setTimeout(decodeLoop,120);if(busy||
  if(st)cor=tr.c;else if(searchSince&&Date.now()-searchSince>1500)cor=guide(lastW,lastH).c;if(!cor)return;busy=true;var fr=lastFr,w=lastW,h=lastH,c2=cor.map(function(p){return p.slice()});
  setTimeout(function(){try{var o=addFrame(fr.data,w,h,c2);show(o.r,o.n);if(o.r.ok){stopCam();return}}catch(e){$('st').textContent='Error: '+e.message}busy=false},10)}
 function stopCam(){if(timer)clearTimeout(timer);if(tm2)clearTimeout(tm2);timer=null;tm2=null;busy=false;if(stream){stream.getTracks().forEach(function(t){t.stop()});stream=null}$('cam').textContent='Start camera'}
-$('cam').onclick=function(){if(stream){stopCam();return}avg=null;nfr=0;$('rs').textContent='';$('st').textContent='';
+$('cam').onclick=function(){if(stream){stopCam();return}avgB=[null,null];nfr=0;$('rs').textContent='';$('st').textContent='';
  navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}},audio:false}).then(function(s){stream=s;vid=document.createElement('video');vid.muted=true;vid.playsInline=true;vid.srcObject=s;vid.play();$('vc').hidden=false;$('cam').textContent='Stop camera';tr={c:null,miss:99};searchSince=0;lastFr=null;lockSince=0;lastStill=0;ic=null;try{if(typeof ImageCapture!=='undefined')ic=new ImageCapture(s.getVideoTracks()[0])}catch(e){ic=null}loop();decodeLoop()})
  .catch(function(){$('st').textContent='Camera not available. Allow camera access, or scan a photo from the gallery.'})};
-$('pf').onchange=function(){var f=this.files[0];if(!f)return;$('st').textContent='Reading photo...';$('rs').textContent='';avg=null;nfr=0;loadAny(f).then(function(im){var w=im.naturalWidth,h=im.naturalHeight,s=Math.min(1,1600/Math.max(w,h));w=Math.round(w*s);h=Math.round(h*s);var c=$('vc');c.hidden=false;c.width=w;c.height=h;var x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,w,h);var fr=x.getImageData(0,0,w,h),g=guide(w,h),dq=null;try{dq=detect(fr.data,w,h)}catch(e){}if(dq)g.c=dq;
+$('pf').onchange=function(){var f=this.files[0];if(!f)return;$('st').textContent='Reading photo...';$('rs').textContent='';avgB=[null,null];nfr=0;loadAny(f).then(function(im){var w=im.naturalWidth,h=im.naturalHeight,s=Math.min(1,1600/Math.max(w,h));w=Math.round(w*s);h=Math.round(h*s);var c=$('vc');c.hidden=false;c.width=w;c.height=h;var x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,w,h);var fr=x.getImageData(0,0,w,h),g=guide(w,h),dq=null;try{dq=detect(fr.data,w,h)}catch(e){}if(dq)g.c=dq;
   setTimeout(function(){try{var o=addFrame(fr.data,w,h,g.c);show(o.r,1);x.strokeStyle='#fff';x.lineWidth=Math.max(3,w/200);x.strokeRect(g.x,g.y,g.w,g.h)}catch(e){$('st').textContent='Error: '+e.message}},20)}).catch(function(e){$('st').textContent=e.message})};
 
 // ---- full screen with detection frame: picture at (64,64) size 1024x768 inside a white ring (outer rect -> 1152x896)
