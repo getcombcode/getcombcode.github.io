@@ -20,6 +20,7 @@ jobs:
           G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
           G_CLIENT_SECRET: ${{ secrets.G_CLIENT_SECRET }}
           G_REFRESH_TOKEN: ${{ secrets.G_REFRESH_TOKEN }}
+          GA_REFRESH_TOKEN: ${{ secrets.GA_REFRESH_TOKEN }}
           GA_PROPERTY_ID: "566710190"
           YT_API_KEY: ${{ secrets.YT_API_KEY }}
           TIKTOK_ACCESS_TOKEN: ${{ secrets.TIKTOK_ACCESS_TOKEN }}

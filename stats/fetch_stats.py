@@ -15,9 +15,9 @@ def http(url, data=None, headers=None, method=None):
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.loads(r.read())
 
-def google_token():
+def google_token(var="G_REFRESH_TOKEN"):
     d = urllib.parse.urlencode({"client_id": E("G_CLIENT_ID"), "client_secret": E("G_CLIENT_SECRET"),
-        "refresh_token": E("G_REFRESH_TOKEN"), "grant_type": "refresh_token"}).encode()
+        "refresh_token": E(var), "grant_type": "refresh_token"}).encode()
     return http("https://oauth2.googleapis.com/token", d)["access_token"]
 
 def blank(status="not_connected", note=""):
@@ -65,7 +65,8 @@ def youtube(tok):
                 "date": x["snippet"]["publishedAt"][:10], "views": int(st.get("viewCount", 0)),
                 "likes": int(st.get("likeCount", 0)), "comments": int(st.get("commentCount", 0)), "shares": 0})
     o = blank("ok"); o["items"] = items
-    o["totals"] = {"Total views": int(ch["statistics"].get("viewCount", 0)), "Videos": int(ch["statistics"].get("videoCount", 0)),
+    # per-video sums only: channel viewCount still counts deleted videos
+    o["totals"] = {"Total views": sum(i["views"] for i in items), "Videos": int(ch["statistics"].get("videoCount", 0)),
         "Subscribers": int(ch["statistics"].get("subscriberCount", 0))}
     o["note"] = "Public stats via YouTube Data API; daily lines come from daily snapshots."
     return o
@@ -150,8 +151,11 @@ def run(fn, ok, note, *a):
 
 g_ok = all(E(k) for k in ("G_CLIENT_ID", "G_CLIENT_SECRET", "G_REFRESH_TOKEN"))
 tok = google_token() if g_ok else None
+ga_var = "GA_REFRESH_TOKEN" if E("GA_REFRESH_TOKEN") else "G_REFRESH_TOKEN"
+try: ga_tok = google_token(ga_var) if g_ok else None
+except Exception: ga_tok = None
 P = {
- "site": run(ga4, g_ok and E("GA_PROPERTY_ID"), "Needs Google login and GA4 property id (and the GA tag on the site).", tok),
+ "site": run(ga4, g_ok and E("GA_PROPERTY_ID"), "Needs Google login and GA4 property id (and the GA tag on the site).", ga_tok),
  "youtube": run(youtube, E("YT_API_KEY"), "Needs Google login for the @combcode channel.", tok),
  "tiktok": run(tiktok, E("TIKTOK_ACCESS_TOKEN"), "Needs a TikTok developer app and login (Display API)."),
  "instagram": run(instagram, E("IG_ACCESS_TOKEN") and E("IG_USER_ID"), "Needs Instagram professional account linked to a Facebook app."),
@@ -183,6 +187,15 @@ else:
 for k in ("youtube", "tiktok", "instagram"):
     if P[k]["status"] != "ok": continue
     hist.setdefault(k, {})[today.isoformat()] = {n: sum(i[n] for i in P[k]["items"]) for n in ("views", "likes", "comments", "shares")}
+    # timestamped point per run (every check); recent 7 days kept in full, older days keep their last point
+    now = dt.datetime.now(dt.timezone.utc)
+    pts = hist.setdefault("_ts", {}).setdefault(k, [])
+    cur = hist[k][today.isoformat()]
+    pts.append([now.isoformat(timespec="seconds"), cur["views"], cur["likes"], cur["comments"], cur["shares"]])
+    cut = (now - dt.timedelta(days=7)).isoformat()
+    old, new, byday = [p for p in pts if p[0] < cut], [p for p in pts if p[0] >= cut], {}
+    for p in old: byday[p[0][:10]] = p
+    hist["_ts"][k] = sorted(byday.values()) + new
     ser = {n: [] for n in ("views", "likes", "comments", "shares")}
     for i, d in enumerate(dates):
         prev = (dt.date.fromisoformat(d) - dt.timedelta(days=1)).isoformat()
