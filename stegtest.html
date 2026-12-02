@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' blob: data:"><link rel="icon" href="brand/icon-32.png"><link rel="apple-touch-icon" href="brand/icon-180.png"><title>Comb Lab · Invisibility test</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' blob: data:"><link rel="icon" href="brand/icon-32.png"><link rel="apple-touch-icon" href="brand/icon-180.png"><title>Comb Lab · Invisibility test</title>
 <!-- Comb Code, Copyright (c) 2026 Avi Shor. Free to use, with or without credit. See LICENSE.md. No warranty. -->
 <style>
 *{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#111;background:#fff}
@@ -12,17 +12,20 @@ canvas{width:100%;height:auto;display:block;border-radius:6px;background:#eee;im
 .cap{font-size:13px;color:#555;margin:2px 0 10px}
 button.b{padding:11px 14px;border:0;border-radius:10px;background:#2b5cff;color:#fff;font:inherit;font-weight:600;cursor:pointer}button.g{background:#111}
 button.b:disabled{background:#b9c5f5}
+label.up{display:block;text-align:center;padding:14px;border-radius:12px;background:#2b5cff;color:#fff;font-weight:700;font-size:17px;cursor:pointer;margin:6px 0 6px}
 .note{font-size:13px;color:#555;margin-top:18px}.res{font-weight:600;margin:10px 0;min-height:24px}.ok{color:#17692f}.no{color:#b3261e}
 [hidden]{display:none!important}
 .pick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
 </style></head><body><main>
 <h1>Invisibility test</h1>
 <p class="s">Can you see the hidden pattern? It is added to the picture at the strength you choose. Nothing leaves your device.</p>
+<label for="own" class="up">Upload your own pic</label><input type="file" id="own" accept="image/*,.heic,.heif" hidden>
+<div class="cap" id="oe">JPEG, PNG or HEIC from your gallery. It stays on your device. The tests below then use your photo.</div>
 <div class="row">
-<div><label for="cv">Picture</label><select id="cv"><option value="sky">Flat sky (hard case)</option><option value="grad">Smooth gradient (hard case)</option><option value="face">Portrait / skin tones</option><option value="busy">Busy texture</option><option value="own">My own image</option></select></div>
+<div><label for="cv">Or use a sample picture</label><select id="cv"><option value="sky">Flat sky (hard case)</option><option value="grad">Smooth gradient (hard case)</option><option value="face">Portrait / skin tones</option><option value="busy">Busy texture</option><option value="own" hidden>Your uploaded pic</option></select></div>
 <div><label for="md">Method</label><select id="md"><option value="lm">Luma texture, masked to detail</option><option value="cm">Color-only texture, masked to detail</option><option value="lu">Luma texture, no mask (for comparison)</option></select></div>
 </div>
-<div id="ownw" hidden class="row one"><input type="file" id="own" accept="image/jpeg,image/png,image/webp,image/*"><div class="cap" id="oe">Pick a photo from your gallery. It stays on your device.</div></div>
+
 <label for="amp">Strength: <span id="av">2.0</span> levels (out of 255)</label><input type="range" id="amp" min="0.5" max="8" step="0.5" value="2">
 <div class="tabs"><button id="t1" aria-selected="true">Compare</button><button id="t2" aria-selected="false">Blind test</button></div>
 <section id="cmp">
@@ -32,14 +35,15 @@ button.b:disabled{background:#b9c5f5}
 <canvas id="c2" hidden></canvas>
 </section>
 <section id="bld" hidden>
-<p class="s">Two pictures. One has the pattern, one does not. Tap the one you think has it. Do about 20 rounds at one strength; a score near half means you cannot see it. Try holding the phone at normal reading distance with brightness up.</p>
+<p class="s" id="bsrc"></p><p class="s">Two pictures. One has the pattern, one does not. Tap the one you think has it. Do about 20 rounds at one strength; a score near half means you cannot see it. Try holding the phone at normal reading distance with brightness up.</p>
 <canvas id="ba"></canvas><div class="cap">Picture 1</div><canvas id="bb"></canvas><div class="cap">Picture 2</div>
 <div class="pick"><button class="b" id="p1">Picture 1 has it</button><button class="b" id="p2">Picture 2 has it</button></div>
 <div class="res" id="rs"></div><button class="b g" id="nx" hidden>Next round</button><button class="b g" id="rst" style="margin-left:6px">Reset score</button>
 <div class="cap" id="sc"></div>
 </section>
-<p class="note">The pattern is a faint random texture, tuned to the middle spatial frequencies a phone camera still records. Masked methods give it full strength where the picture has detail and about a third of that on flat areas (so flat sky still carries something a camera could read), or place it in color only, which the eye resolves less sharply. This page tests whether you can see it. It does not test whether a camera can read it. The pictures are made on the spot; use "My own image" for a real photo. Build 0.1.0</p>
+<p class="note">The pattern is a faint random texture, tuned to the middle spatial frequencies a phone camera still records. Masked methods give it full strength where the picture has detail and about a third of that on flat areas (so flat sky still carries something a camera could read), or place it in color only, which the eye resolves less sharply. This page tests whether you can see it. It does not test whether a camera can read it. The pictures are made on the spot; use Upload your own pic for a real photo. Build 0.1.0</p>
 </main>
+<script src="comb-heic.js"></script>
 <script>
 (function(){'use strict';
 var W=1024,H=768,$=function(i){return document.getElementById(i)};
@@ -85,11 +89,12 @@ function diff(){var d=new Uint8ClampedArray(W*H*4);for(var i=0;i<W*H;i++){for(va
 function amp(){return +$('amp').value}
 function render(){if(!orig)return;emb=embed(amp());var st=window.STEGTEST.embedStats(mode,amp());if(st)$('en').textContent='Average change: '+st.rms.toFixed(2)+' levels, largest '+st.max+' (of 255).';put($('c0'),orig);put($('c1'),emb);if(!$('c2').hidden)put($('c2'),diff());if(!$('bld').hidden&&!locked)round()}
 function pick(kind){return new Promise(function(r){r(drawCover(kind))})}
-function setCover(){var k=$('cv').value;$('ownw').hidden=k!=='own';if(k==='own'){if(ownC)loadCover(ownC);return}loadCover(drawCover(k))}
-var ownC=null;$('own').onchange=function(){var f=this.files[0];if(!f)return;$('oe').textContent='Loading...';var u=URL.createObjectURL(f),im=new Image();
- im.onerror=function(){URL.revokeObjectURL(u);$('oe').textContent='Could not read that file. Use a JPEG or PNG (browsers cannot open HEIC; in the gallery, share or save it as JPEG).'};
- im.onload=function(){var nw=im.naturalWidth,nh=im.naturalHeight,s=Math.min(1,1024/Math.max(nw,nh)),w=Math.max(16,Math.round(nw*s)),h=Math.max(16,Math.round(nh*s));
-  var c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);URL.revokeObjectURL(u);ownC=c;$('oe').textContent=nw+' x '+nh+' photo, shown at '+w+' x '+h+'.';loadCover(c)};im.src=u};
+function setCover(){var k=$('cv').value;if(k==='own'){if(ownC)loadCover(ownC);else $('own').click();return}loadCover(drawCover(k))}
+var ownC=null;$('own').onchange=function(){var f=this.files[0];if(!f)return;$('oe').textContent='Loading...';function useImg(im){var nw=im.naturalWidth,nh=im.naturalHeight,s=Math.min(1,1024/Math.max(nw,nh)),w=Math.max(16,Math.round(nw*s)),h=Math.max(16,Math.round(nh*s));
+  var c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);ownC=c;var o=$('cv').querySelector('option[value=own]');o.hidden=false;$('cv').value='own';$('oe').textContent='Your photo: '+nw+' x '+nh+', shown at '+w+' x '+h+'. Compare and Blind test both use it.';loadCover(c);resetScore()}
+ var bad=function(m){$('oe').textContent=m||'Could not read that file. Use a JPEG, PNG or HEIC photo.'};
+ COMBHEIC.open(f).then(function(h){if(h){useImg(h);return}
+  var u=URL.createObjectURL(f),im=new Image();im.onerror=function(){URL.revokeObjectURL(u);bad()};im.onload=function(){URL.revokeObjectURL(u);useImg(im)};im.src=u}).catch(function(e){bad(e.message)})};
 $('cv').onchange=function(){setCover();resetScore()};$('md').onchange=function(){mode=this.value;render();resetScore()};
 $('amp').oninput=function(){$('av').textContent=(+this.value).toFixed(1);render();resetScore()};
 function tab(a){$('cmp').hidden=!a;$('bld').hidden=a;$('t1').setAttribute('aria-selected',a);$('t2').setAttribute('aria-selected',!a);if(!a)round()}
@@ -101,7 +106,7 @@ $('dif').onclick=function(){var c=$('c2');c.hidden=!c.hidden;this.textContent=c.
 var ans=0,locked=false,right=0,tot=0,ampTag=null;
 function resetScore(){right=0;tot=0;updSc();if(!$('bld').hidden)round()}
 function updSc(){$('sc').textContent=tot?('Score at this setting: '+right+' of '+tot+' ('+Math.round(right/tot*100)+'%). Chance is 50%. About 15 of 20 or more means the pattern is visible.'):'No rounds yet at this setting.'}
-function round(){if(!orig)return;locked=false;$('rs').textContent='';$('rs').className='res';$('nx').hidden=true;$('p1').disabled=$('p2').disabled=false;
+function round(){if(!orig)return;$('bsrc').textContent='Using: '+($('cv').value==='own'?'your uploaded photo':$('cv').options[$('cv').selectedIndex].text)+'.';locked=false;$('rs').textContent='';$('rs').className='res';$('nx').hidden=true;$('p1').disabled=$('p2').disabled=false;
  ans=Math.random()<.5?1:2;var e=emb||embed(amp());put($('ba'),ans===1?e:orig);put($('bb'),ans===2?e:orig);updSc()}
 function guess(g){if(locked)return;locked=true;tot++;var ok=g===ans;if(ok)right++;$('rs').textContent=ok?'Correct: picture '+ans+' had it.':'Wrong: picture '+ans+' had it.';$('rs').className='res '+(ok?'ok':'no');$('nx').hidden=false;$('p1').disabled=$('p2').disabled=true;updSc()}
 $('p1').onclick=function(){guess(1)};$('p2').onclick=function(){guess(2)};$('nx').onclick=round;$('rst').onclick=resetScore;
