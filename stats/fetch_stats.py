@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+"""Pulls real numbers from GA4, YouTube, TikTok, Instagram into data.json.
+Run daily (cron). Platforms without credentials are marked not_connected, never faked.
+Env: YT_API_KEY (YouTube) G_CLIENT_ID G_CLIENT_SECRET G_REFRESH_TOKEN GA_PROPERTY_ID
+     TIKTOK_ACCESS_TOKEN   IG_USER_ID IG_ACCESS_TOKEN
+"""
+import os, json, datetime as dt, urllib.request, urllib.parse
+E = os.environ.get
+today = dt.date.today()
+DAYS = 30
+dates = [(today - dt.timedelta(days=i)).isoformat() for i in range(DAYS - 1, -1, -1)]
+
+def http(url, data=None, headers=None, method=None):
+    req = urllib.request.Request(url, data=data, headers=headers or {}, method=method)
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read())
+
+def google_token():
+    d = urllib.parse.urlencode({"client_id": E("G_CLIENT_ID"), "client_secret": E("G_CLIENT_SECRET"),
+        "refresh_token": E("G_REFRESH_TOKEN"), "grant_type": "refresh_token"}).encode()
+    return http("https://oauth2.googleapis.com/token", d)["access_token"]
+
+def blank(status="not_connected", note=""):
+    return {"status": status, "note": note, "dates": dates, "series": {}, "totals": {}, "items": []}
+
+def fill(rows, key_idx, names):
+    m = {r[0]: r[1:] for r in rows}
+    return {n: [m.get(d, [0] * len(names))[i] for d in dates] for i, n in enumerate(names)}
+
+def ga4(tok):
+    pid = E("GA_PROPERTY_ID")
+    h = {"Authorization": "Bearer " + tok, "Content-Type": "application/json"}
+    u = f"https://analyticsdata.googleapis.com/v1beta/properties/{pid}:runReport"
+    rng = [{"startDate": f"{DAYS}daysAgo", "endDate": "today"}]
+    r = http(u, json.dumps({"dateRanges": rng, "dimensions": [{"name": "date"}],
+        "metrics": [{"name": n} for n in ("screenPageViews", "activeUsers", "sessions", "engagementRate")]}).encode(), h)
+    rows = [[f"{x['dimensionValues'][0]['value'][:4]}-{x['dimensionValues'][0]['value'][4:6]}-{x['dimensionValues'][0]['value'][6:]}"]
+            + [float(v["value"]) for v in x["metricValues"]] for x in r.get("rows", [])]
+    s = fill(rows, 0, ["views", "users", "sessions", "engagement_rate"])
+    p = http(u, json.dumps({"dateRanges": rng, "dimensions": [{"name": "pagePath"}],
+        "metrics": [{"name": "screenPageViews"}], "limit": 10,
+        "orderBys": [{"metric": {"metricName": "screenPageViews"}, "desc": True}]}).encode(), h)
+    c = http(u, json.dumps({"dateRanges": rng, "dimensions": [{"name": "country"}],
+        "metrics": [{"name": "activeUsers"}], "limit": 5,
+        "orderBys": [{"metric": {"metricName": "activeUsers"}, "desc": True}]}).encode(), h)
+    o = blank("ok"); o["series"] = s
+    o["totals"] = {"Page views": sum(s["views"]), "Users (daily sum)": sum(s["users"]), "Sessions": sum(s["sessions"])}
+    o["items"] = [{"title": x["dimensionValues"][0]["value"], "views": int(x["metricValues"][0]["value"])} for x in p.get("rows", [])]
+    o["extra"] = {"Top countries (users)": [[x["dimensionValues"][0]["value"], int(x["metricValues"][0]["value"])] for x in c.get("rows", [])]}
+    return o
+
+def youtube(tok):
+    key = E("YT_API_KEY"); cid = E("YT_CHANNEL_ID", "UCf5rGKSwUw5yEqOOmmPYbeg")
+    g = lambda u: http(u + "&key=" + key)
+    ch = g(f"https://www.googleapis.com/youtube/v3/channels?part=statistics,contentDetails&id={cid}")["items"][0]
+    up = ch["contentDetails"]["relatedPlaylists"]["uploads"]
+    pl = g(f"https://www.googleapis.com/youtube/v3/playlistItems?part=contentDetails&maxResults=50&playlistId={up}")
+    ids = ",".join(i["contentDetails"]["videoId"] for i in pl.get("items", []))
+    items = []
+    if ids:
+        v = g(f"https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&id={ids}")
+        for x in v["items"]:
+            st = x["statistics"]
+            items.append({"title": x["snippet"]["title"], "url": "https://youtube.com/watch?v=" + x["id"],
+                "date": x["snippet"]["publishedAt"][:10], "views": int(st.get("viewCount", 0)),
+                "likes": int(st.get("likeCount", 0)), "comments": int(st.get("commentCount", 0)), "shares": 0})
+    o = blank("ok"); o["items"] = items
+    o["totals"] = {"Total views": int(ch["statistics"].get("viewCount", 0)), "Videos": int(ch["statistics"].get("videoCount", 0)),
+        "Subscribers": int(ch["statistics"].get("subscriberCount", 0))}
+    o["note"] = "Public stats via YouTube Data API; daily lines come from daily snapshots."
+    return o
+
+def tiktok():
+    h = {"Authorization": "Bearer " + E("TIKTOK_ACCESS_TOKEN"), "Content-Type": "application/json"}
+    f = "id,title,create_time,view_count,like_count,comment_count,share_count,share_url"
+    r = http("https://open.tiktokapis.com/v2/video/list/?fields=" + f, json.dumps({"max_count": 20}).encode(), h, "POST")
+    items = [{"title": v.get("title", ""), "url": v.get("share_url"), "date": dt.date.fromtimestamp(v["create_time"]).isoformat(),
+        "views": v.get("view_count", 0), "likes": v.get("like_count", 0), "comments": v.get("comment_count", 0),
+        "shares": v.get("share_count", 0)} for v in r["data"].get("videos", [])]
+    o = blank("ok", "TikTok only gives running totals per video. Daily lines are built from our own daily snapshots."); o["items"] = items
+    o["totals"] = {k.title(): sum(i[k] for i in items) for k in ("views", "likes", "comments", "shares")}
+    try:
+        u = http("https://open.tiktokapis.com/v2/user/info/?fields=follower_count", headers=h)
+        o["totals"]["Followers"] = u["data"]["user"]["follower_count"]
+    except Exception:
+        pass
+    return o
+
+def instagram():
+    t, uid = E("IG_ACCESS_TOKEN"), E("IG_USER_ID")
+    g = "https://graph.facebook.com/v21.0/"
+    acc = http(f"{g}{uid}?fields=followers_count,media_count&access_token={t}")
+    m = http(f"{g}{uid}/media?fields=id,caption,permalink,timestamp,like_count,comments_count&limit=20&access_token={t}")
+    items = []
+    for x in m.get("data", []):
+        it = {"title": (x.get("caption") or "")[:70], "url": x.get("permalink"), "date": x["timestamp"][:10],
+              "likes": x.get("like_count", 0), "comments": x.get("comments_count", 0), "views": 0, "shares": 0}
+        try:
+            ins = http(f"{g}{x['id']}/insights?metric=views,shares&access_token={t}")
+            for d in ins["data"]:
+                it[d["name"]] = d["values"][0]["value"]
+        except Exception:
+            pass
+        items.append(it)
+    o = blank("ok", "Instagram only gives running totals per post. Daily lines are built from our own daily snapshots."); o["items"] = items
+    o["totals"] = {k.title(): sum(i[k] for i in items) for k in ("views", "likes", "comments", "shares")}
+    o["totals"]["Followers"] = acc.get("followers_count", 0)
+    return o
+
+def run(fn, ok, note, *a):
+    if not ok: return blank("not_connected", note)
+    try: return fn(*a)
+    except Exception as e: return blank("error", f"{type(e).__name__}: {e}")
+
+g_ok = all(E(k) for k in ("G_CLIENT_ID", "G_CLIENT_SECRET", "G_REFRESH_TOKEN"))
+tok = google_token() if g_ok else None
+P = {
+ "site": run(ga4, g_ok and E("GA_PROPERTY_ID"), "Needs Google login and GA4 property id (and the GA tag on the site).", tok),
+ "youtube": run(youtube, E("YT_API_KEY"), "Needs Google login for the @combcode channel.", tok),
+ "tiktok": run(tiktok, E("TIKTOK_ACCESS_TOKEN"), "Needs a TikTok developer app and login (Display API)."),
+ "instagram": run(instagram, E("IG_ACCESS_TOKEN") and E("IG_USER_ID"), "Needs Instagram professional account linked to a Facebook app."),
+}
+# daily snapshots -> day-by-day lines for TikTok / Instagram
+hp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "history.json")
+hist = json.load(open(hp)) if os.path.exists(hp) else {}
+for k in ("youtube", "tiktok", "instagram"):
+    if P[k]["status"] != "ok": continue
+    hist.setdefault(k, {})[today.isoformat()] = {n: sum(i[n] for i in P[k]["items"]) for n in ("views", "likes", "comments", "shares")}
+    ser = {n: [] for n in ("views", "likes", "comments", "shares")}
+    for i, d in enumerate(dates):
+        prev = (dt.date.fromisoformat(d) - dt.timedelta(days=1)).isoformat()
+        for n in ser:
+            a, b = hist[k].get(d), hist[k].get(prev)
+            ser[n].append(max(a[n] - b[n], 0) if a and b else 0)
+    P[k]["series"] = ser
+json.dump(hist, open(hp, "w"))
+json.dump({"generated_at": dt.datetime.now().isoformat(timespec="seconds"), "platforms": P},
+          open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data.json"), "w"), indent=1)
+open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data.js"), "w").write("window.DATA=" + open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data.json")).read() + ";")
+print({k: v["status"] + " " + v["note"][:60] for k, v in P.items()})
