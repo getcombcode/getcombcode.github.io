@@ -70,6 +70,42 @@ def youtube(tok):
     o["note"] = "Public stats via YouTube Data API; daily lines come from daily snapshots."
     return o
 
+def yt_analytics(tok):
+    """Deep YouTube numbers (countries, ages, watch time) from the YouTube Analytics API. Owner OAuth required."""
+    out = {"status": "ok", "errors": []}
+    try:
+        ti = http("https://oauth2.googleapis.com/tokeninfo?access_token=" + urllib.parse.quote(tok))
+        out["scopes"] = [x.rsplit("/", 1)[-1] for x in ti.get("scope", "").split()]
+    except Exception as e:
+        out["scopes"] = []
+    print("yt token scopes:", out["scopes"])
+    h = {"Authorization": "Bearer " + tok}
+    def q(dims, metrics, extra=""):
+        u = ("https://youtubeanalytics.googleapis.com/v2/reports?ids=channel==MINE&startDate=2020-01-01&endDate=" + today.isoformat()
+             + "&metrics=" + metrics + (("&dimensions=" + dims) if dims else "") + extra)
+        try:
+            return http(u, headers=h)
+        except urllib.error.HTTPError as e:
+            msg = e.read().decode("utf-8", "ignore")[:300]
+            out["errors"].append(f"{dims or 'totals'}: HTTP {e.code} {msg}")
+            print("yt analytics error", dims or "totals", e.code, msg)
+            return None
+    r = q("", "views,estimatedMinutesWatched,averageViewDuration,subscribersGained,subscribersLost,likes,comments,shares")
+    if r and r.get("rows"):
+        names = [c["name"] for c in r["columnHeaders"]]
+        out["totals"] = dict(zip(names, r["rows"][0]))
+    r = q("country", "views,estimatedMinutesWatched", "&sort=-views&maxResults=10")
+    if r: out["countries"] = [[x[0], x[1], x[2]] for x in r.get("rows", [])]
+    r = q("ageGroup,gender", "viewerPercentage")
+    if r: out["demographics"] = [[x[0], x[1], x[2]] for x in r.get("rows", [])]
+    r = q("day", "views,estimatedMinutesWatched,subscribersGained", "&sort=day")
+    if r: out["daily"] = [[x[0], x[1], x[2], x[3]] for x in r.get("rows", [])]
+    r = q("insightTrafficSourceType", "views", "&sort=-views")
+    if r: out["traffic_sources"] = [[x[0], x[1]] for x in r.get("rows", [])]
+    if out["errors"] and not any(k in out for k in ("totals", "countries", "demographics", "daily")):
+        out["status"] = "error"
+    return out
+
 def tiktok():
     h = {"Authorization": "Bearer " + E("TIKTOK_ACCESS_TOKEN"), "Content-Type": "application/json"}
     f = "id,title,create_time,view_count,like_count,comment_count,share_count,share_url"
@@ -120,6 +156,9 @@ P = {
  "tiktok": run(tiktok, E("TIKTOK_ACCESS_TOKEN"), "Needs a TikTok developer app and login (Display API)."),
  "instagram": run(instagram, E("IG_ACCESS_TOKEN") and E("IG_USER_ID"), "Needs Instagram professional account linked to a Facebook app."),
 }
+if g_ok and P["youtube"]["status"] == "ok":
+    try: P["youtube"]["analytics"] = yt_analytics(tok)
+    except Exception as e: P["youtube"]["analytics"] = {"status": "error", "errors": [f"{type(e).__name__}: {e}"]}
 # daily snapshots -> day-by-day lines for TikTok / Instagram
 hp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "history.json")
 INGEST = os.environ.get("STATS_INGEST_URL", "").rstrip("/")
