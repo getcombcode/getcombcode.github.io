@@ -125,7 +125,7 @@ hp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "history.json")
 INGEST = os.environ.get("STATS_INGEST_URL", "").rstrip("/")
 ITOK = os.environ.get("STATS_INGEST_TOKEN", "")
 def _ingest(method, key, body=None):
-    req = urllib.request.Request(INGEST + "/" + key, data=body, method=method, headers={"Authorization": "Bearer " + ITOK})
+    req = urllib.request.Request(INGEST + "/" + key, data=body, method=method, headers={"Authorization": "Bearer " + ITOK.strip(), "User-Agent": "combcode-stats/1.0"})
     with urllib.request.urlopen(req, timeout=30) as r:
         return r.read()
 if INGEST:
