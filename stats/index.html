@@ -38,14 +38,16 @@ const NAME={site:'Website (GA4)',youtube:'YouTube',tiktok:'TikTok',instagram:'In
 const MET={views:'Views',likes:'Likes',comments:'Comments',shares:'Shares'};
 let metric='views',on={site:1,youtube:1,tiktok:1,instagram:1};
 const fmt=n=>n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e4?(n/1e3).toFixed(1)+'k':(+n).toLocaleString(undefined,{maximumFractionDigits:1});
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function chart(dates,lines,w=1100,h=260){
  const m={l:44,r:10,t:10,b:24};const W=w-m.l-m.r,H=h-m.t-m.b;
- let mx=Math.max(1,...lines.flatMap(l=>l.v));const x=i=>m.l+i*W/(dates.length-1),y=v=>m.t+H-v/mx*H;
+ let mx=Math.max(1,...lines.flatMap(l=>l.v.filter(v=>v!=null)));const x=i=>m.l+i*W/(dates.length-1),y=v=>m.t+H-v/mx*H;
  let o=`<svg viewBox="0 0 ${w} ${h}" width="100%" role="img">`;
  for(let k=0;k<=4;k++){const v=mx*k/4;o+=`<line x1="${m.l}" x2="${w-m.r}" y1="${y(v)}" y2="${y(v)}" stroke="#262a35"/><text x="${m.l-6}" y="${y(v)+4}" text-anchor="end">${fmt(v)}</text>`}
  dates.forEach((d,i)=>{if(i%5==0||i==dates.length-1)o+=`<text x="${x(i)}" y="${h-6}" text-anchor="middle">${d.slice(5)}</text>`});
- lines.forEach(l=>{o+=`<polyline fill="none" stroke="${l.c}" stroke-width="2" points="${l.v.map((v,i)=>x(i)+','+y(v)).join(' ')}"/>`;
-  l.v.forEach((v,i)=>{o+=`<circle cx="${x(i)}" cy="${y(v)}" r="6" fill="transparent"><title>${l.n} ${dates[i]}: ${fmt(v)}</title></circle>`})});
+ lines.forEach(l=>{let seg=[];const flush=()=>{if(seg.length>1)o+=`<polyline fill="none" stroke="${l.c}" stroke-width="2" points="${seg.join(' ')}"/>`;else if(seg.length==1){const [a,b]=seg[0].split(',');o+=`<circle cx="${a}" cy="${b}" r="3" fill="${l.c}"/>`}seg=[]};
+  l.v.forEach((v,i)=>{if(v==null)flush();else seg.push(x(i)+','+y(v))});flush();
+  l.v.forEach((v,i)=>{if(v!=null)o+=`<circle cx="${x(i)}" cy="${y(v)}" r="6" fill="transparent"><title>${esc(l.n)} ${dates[i]}: ${fmt(v)}</title></circle>`})});
  return o+'</svg>'}
 function render(){
  const P=DATA.platforms,any=Object.values(P)[0];
@@ -56,13 +58,13 @@ function render(){
  document.getElementById('overlay').innerHTML=(L.length?chart(any.dates,L):'<div class="na">Nothing connected yet.</div>')+(miss.length?`<div class="na">Not connected yet: ${miss.join(', ')}.</div>`:'');
  document.getElementById('panels').innerHTML=Object.keys(P).map(k=>{const p=P[k];
   let b=`<div class="card"><h2><span class="dot" style="background:${COL[k]}"></span>${NAME[k]}</h2>`;
-  if(p.status!='ok'){return b+`<div class="na">${p.status=='error'?'Error: ':'Not connected. '}${p.note}</div></div>`}
+  if(p.status!='ok'){return b+`<div class="na">${p.status=='error'?'Error: ':'Not connected. '}${esc(p.note)}</div></div>`}
   b+=`<div class="tot">${Object.entries(p.totals).map(([a,v])=>`<div class="t"><b>${fmt(v)}</b><span>${a}</span></div>`).join('')}</div>`;
   Object.keys(MET).filter(m=>p.series[m]&&p.series[m].some(v=>v)).forEach(m=>{b+=`<div class="sub">${MET[m]} per day</div>`+chart(p.dates,[{n:NAME[k],c:COL[k],v:p.series[m]}],520,150)});
-  if(p.note)b+=`<div class="na">${p.note}</div>`;
+  if(p.note)b+=`<div class="na">${esc(p.note)}</div>`;
   if(p.items.length){const cols=['views','likes','comments','shares'].filter(c=>p.items.some(i=>c in i));
-   b+=`<table><tr><th>${k=='site'?'Page':'Post'}</th>${cols.map(c=>`<th class="n">${MET[c]}</th>`).join('')}</tr>`+p.items.map(i=>`<tr><td>${i.url?`<a href="${i.url}" target="_blank">${i.title||i.url}</a>`:i.title}</td>${cols.map(c=>`<td class="n">${i[c]==null?'':fmt(i[c])}</td>`).join('')}</tr>`).join('')+'</table>'}
-  if(p.extra)for(const[t,r]of Object.entries(p.extra))b+=`<div class="sub" style="margin-top:10px">${t}</div><table>${r.map(x=>`<tr><td>${x[0]}</td><td class="n">${fmt(x[1])}</td></tr>`).join('')}</table>`;
+   b+=`<table><tr><th>${k=='site'?'Page':'Post'}</th>${cols.map(c=>`<th class="n">${MET[c]}</th>`).join('')}</tr>`+p.items.map(i=>`<tr><td>${i.url?`<a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.title||i.url)}</a>`:i.title}</td>${cols.map(c=>`<td class="n">${i[c]==null?'':fmt(i[c])}</td>`).join('')}</tr>`).join('')+'</table>'}
+  if(p.extra)for(const[t,r]of Object.entries(p.extra))b+=`<div class="sub" style="margin-top:10px">${t}</div><table>${r.map(x=>`<tr><td>${esc(x[0])}</td><td class="n">${fmt(x[1])}</td></tr>`).join('')}</table>`;
   return b+'</div>'}).join('')}
 function init(){document.getElementById('gen').textContent='Last 30 days. Updated '+DATA.generated_at;
  if(demo)document.getElementById('demo').style.display='block';render()}

@@ -131,7 +131,7 @@ for k in ("youtube", "tiktok", "instagram"):
         prev = (dt.date.fromisoformat(d) - dt.timedelta(days=1)).isoformat()
         for n in ser:
             a, b = hist[k].get(d), hist[k].get(prev)
-            ser[n].append(max(a[n] - b[n], 0) if a and b else 0)
+            ser[n].append(max(a[n] - b[n], 0) if a and b else None)
     P[k]["series"] = ser
 json.dump(hist, open(hp, "w"))
 json.dump({"generated_at": dt.datetime.now().isoformat(timespec="seconds"), "platforms": P},
