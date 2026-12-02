@@ -1,0 +1,63 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src blob:"><link rel="icon" href="brand/icon-32.png"><link rel="apple-touch-icon" href="brand/icon-180.png"><title>Comb Lab · Invisible mark</title>
+<!-- Comb Code, Copyright (c) 2026 Avi Shor. Free to use, with or without credit. See LICENSE.md. No warranty. -->
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#111;background:#fff}
+main{max-width:760px;margin:0 auto;padding:20px 14px 60px}h1{font-size:24px;margin:6px 0 4px}p.s{color:#555;margin:0 0 12px;font-size:15px}
+.tabs{display:flex;gap:6px;margin:12px 0}.tabs button{flex:1;padding:10px;border:1px solid #ddd;background:#f6f6f8;border-radius:10px;font:inherit;cursor:pointer}.tabs button[aria-selected=true]{background:#111;color:#fff;border-color:#111}
+label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}input[type=text]{width:100%;padding:10px;border:1px solid #ccc;border-radius:10px;font:inherit}input[type=range]{width:100%}
+label.up,button.b{display:block;width:100%;text-align:center;padding:13px;border:0;border-radius:12px;background:#2b5cff;color:#fff;font:inherit;font-weight:700;cursor:pointer;margin:8px 0}button.g{background:#111}button.b:disabled{background:#b9c5f5}
+canvas{width:100%;height:auto;display:block;border-radius:6px;background:#eee;margin-top:8px}.cap{font-size:13px;color:#555;margin:4px 0}.res{font-size:20px;font-weight:700;margin:10px 0}.ok{color:#17692f}.no{color:#b3261e}
+a.dl{display:block;text-align:center;padding:13px;border-radius:12px;background:#111;color:#fff;text-decoration:none;font-weight:700;margin:8px 0}[hidden]{display:none!important}.note{font-size:13px;color:#555;margin-top:18px}
+</style></head><body><main>
+<h1>Invisible mark</h1>
+<p class="s">Hide a short code in a picture so a phone camera can read it back from a screen. Experimental. Nothing leaves your device.</p>
+<div class="tabs"><button id="t1" aria-selected="true">Make</button><button id="t2" aria-selected="false">Scan</button></div>
+<section id="mk">
+<label class="up" for="fi">Choose a picture</label><input type="file" id="fi" accept="image/*,.heic,.heif" hidden>
+<div class="cap" id="fn">JPEG, PNG or HEIC. It is cropped to 4:3.</div>
+<label for="cd">Code (up to 4 characters, A-Z a-z 0-9)</label><input type="text" id="cd" maxlength="4" value="Avi7" autocomplete="off">
+<label for="am">Strength: <span id="av">3.0</span> (about <span id="ar">1.2</span> levels of change out of 255)</label><input type="range" id="am" min="1" max="6" step="0.5" value="3">
+<button class="b" id="go" disabled>Make marked picture</button>
+<div id="mo" hidden><canvas id="mc"></canvas><a class="dl" id="dl" download="marked.png">Download PNG</a><div class="cap">Show this picture full size on a screen, then scan it from the Scan tab with another phone. Save as PNG; JPEG or chat apps may weaken the mark.</div></div>
+</section>
+<section id="sc" hidden>
+<p class="s">Fill the white frame with the marked picture on the other screen, hold steady, bright screen, no glare. It reads several frames and averages them.</p>
+<button class="b" id="cam">Start camera</button>
+<canvas id="vc" hidden></canvas>
+<div class="res" id="rs"></div><div class="cap" id="st"></div>
+<label class="up" for="pf" style="background:#111">Or scan a photo from your gallery</label><input type="file" id="pf" accept="image/*,.heic,.heif" hidden>
+</section>
+<p class="note">How it works: a faint repeating texture carries 32 bits plus error repair. The reader straightens the photo from the frame, locks onto a sync pattern, averages all the repeats and reads the code. Measured so far in simulation only; a real phone test is still pending. Build 0.1.0</p>
+</main>
+<script src="comb-heic.js"></script><script src="stegmark.js"></script>
+<script>
+(function(){'use strict';var $=function(i){return document.getElementById(i)},S=STEGMARK,W=S.W,H=S.H;
+function tab(a){$('mk').hidden=!a;$('sc').hidden=a;$('t1').setAttribute('aria-selected',a);$('t2').setAttribute('aria-selected',!a);if(a)stopCam()}
+$('t1').onclick=function(){tab(true)};$('t2').onclick=function(){tab(false)};
+var src=null;
+function loadAny(f){return COMBHEIC.open(f).then(function(h){if(h)return h;return new Promise(function(res,rej){var u=URL.createObjectURL(f),im=new Image();im.onload=function(){URL.revokeObjectURL(u);res(im)};im.onerror=function(){URL.revokeObjectURL(u);rej(new Error('Could not read that file. Use a JPEG, PNG or HEIC photo.'))};im.src=u})})}
+$('fi').onchange=function(){var f=this.files[0];if(!f)return;$('fn').textContent='Loading...';loadAny(f).then(function(im){var c=document.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d'),nw=im.naturalWidth,nh=im.naturalHeight,s=Math.max(W/nw,H/nh),w=nw*s,h=nh*s;x.drawImage(im,(W-w)/2,(H-h)/2,w,h);src=c;$('fn').textContent=nw+' x '+nh+' picture ready.';$('go').disabled=false}).catch(function(e){$('fn').textContent=e.message})};
+$('am').oninput=function(){var v=+this.value;$('av').textContent=v.toFixed(1);$('ar').textContent=(v*.4).toFixed(1)};
+$('go').onclick=function(){if(!src)return;var code=($('cd').value||'').replace(/[^A-Za-z0-9]/g,'').padEnd(4,'_').slice(0,4),d=[];for(var i=0;i<4;i++)d.push(code.charCodeAt(i)&255);
+ var b=$('go');b.disabled=true;b.textContent='Working...';setTimeout(function(){var x=src.getContext('2d'),id=x.getImageData(0,0,W,H);S.embed(id.data,d,+$('am').value,true);var c=$('mc');c.width=W;c.height=H;c.getContext('2d').putImageData(id,0,0);
+  c.toBlob(function(bl){$('dl').href=URL.createObjectURL(bl);$('mo').hidden=false;b.disabled=false;b.textContent='Make marked picture'},'image/png')},30)};
+// ---- scanner
+var stream=null,vid=null,timer=null,busy=false,avg=null,nfr=0,single=0,MAXN=10;
+function guide(w,h){var gw=Math.min(.92*w,.92*h*4/3),gh=gw*3/4,x=(w-gw)/2,y=(h-gh)/2;return {x:x,y:y,w:gw,h:gh,c:[[x,y],[x+gw,y],[x+gw,y+gh],[x,y+gh]]}}
+function show(r,frames){var txt=String.fromCharCode.apply(null,r.data);$('rs').className='res '+(r.ok?'ok':'');$('rs').textContent=r.ok?'Code: '+txt:'Reading...';$('st').textContent=(r.ok?'Read from ':'Frames used: ')+frames+(r.ok?' frame(s). ':'. ')+'Symbols agreeing: '+r.agree+' of 6.'}
+function addFrame(rgba,w,h,corners){var Es=S.frameTile(rgba,w,h,corners,true),r1=S.readTile(Es);
+ if(!avg){avg=new Float32Array(Es.length);nfr=0}nfr=Math.min(nfr+1,MAXN);for(var i=0;i<avg.length;i++)avg[i]+=(Es[i]-avg[i])/nfr;
+ var r2=S.readTile(avg);return r1.ok?{r:r1,n:1}:{r:r2,n:nfr}}
+function loop(){if(!stream||!vid.videoWidth){timer=setTimeout(loop,200);return}
+ var vc=$('vc'),w=vid.videoWidth,h=vid.videoHeight;vc.width=w;vc.height=h;var x=vc.getContext('2d',{willReadFrequently:true});x.drawImage(vid,0,0,w,h);var g=guide(w,h),fr=x.getImageData(0,0,w,h);
+ x.strokeStyle='#fff';x.lineWidth=Math.max(3,w/200);x.strokeRect(g.x,g.y,g.w,g.h);
+ if(busy)return;busy=true;setTimeout(function(){try{var o=addFrame(fr.data,w,h,g.c);show(o.r,o.n);if(o.r.ok){stopCam();return}}catch(e){$('st').textContent='Error: '+e.message}busy=false;timer=setTimeout(loop,50)},20)}
+function stopCam(){if(timer)clearTimeout(timer);timer=null;busy=false;if(stream){stream.getTracks().forEach(function(t){t.stop()});stream=null}$('cam').textContent='Start camera'}
+$('cam').onclick=function(){if(stream){stopCam();return}avg=null;nfr=0;$('rs').textContent='';$('st').textContent='';
+ navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},audio:false}).then(function(s){stream=s;vid=document.createElement('video');vid.muted=true;vid.playsInline=true;vid.srcObject=s;vid.play();$('vc').hidden=false;$('cam').textContent='Stop camera';loop()})
+ .catch(function(){$('st').textContent='Camera not available. Allow camera access, or scan a photo from the gallery.'})};
+$('pf').onchange=function(){var f=this.files[0];if(!f)return;$('st').textContent='Reading photo...';$('rs').textContent='';avg=null;nfr=0;loadAny(f).then(function(im){var w=im.naturalWidth,h=im.naturalHeight,s=Math.min(1,1600/Math.max(w,h));w=Math.round(w*s);h=Math.round(h*s);var c=$('vc');c.hidden=false;c.width=w;c.height=h;var x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,w,h);var fr=x.getImageData(0,0,w,h),g=guide(w,h);
+  setTimeout(function(){try{var o=addFrame(fr.data,w,h,g.c);show(o.r,1);x.strokeStyle='#fff';x.lineWidth=Math.max(3,w/200);x.strokeRect(g.x,g.y,g.w,g.h)}catch(e){$('st').textContent='Error: '+e.message}},20)}).catch(function(e){$('st').textContent=e.message})};
+window.__stegtest={addFrame:addFrame,guide:guide};
+})();
+</script></body></html>
