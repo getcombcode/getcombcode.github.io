@@ -2,7 +2,7 @@
    Camera-readable hidden mark: encoder and reader. A 128x128 tile (sync pattern + 6 shifted-pattern symbols, 4 data bytes + 2 parity bytes)
    is repeated over a 1024x768 picture at a very low strength. The reader straightens the photo, locks to the sync pattern, averages all tiles and reads the symbols. */
 (function(root){'use strict';
-var FL=(typeof process!=='undefined'&&process.env.FL!==undefined&&+process.env.FL)||.12,W=1024,H=768,T=128,GMAX=15,KS=[4,6,8,12],G=7,K=4,GRID=16,SP=8,SEARCH=12,LAM_LO=(typeof process!=='undefined'&&+process.env.LAMLO)||8,LAM_HI=(typeof process!=='undefined'&&+process.env.LAMHI)||20,SEED=20260602;
+var S1=(typeof process!=='undefined'&&+process.env.S1)||2,S2=(typeof process!=='undefined'&&+process.env.S2)||12,FL=(typeof process!=='undefined'&&process.env.FL!==undefined&&+process.env.FL)||.3,W=1024,H=768,T=128,GMAX=35,KS=[4,6,8,12,16,24,32],G=7,K=4,GRID=16,SP=8,SEARCH=12,LAM_LO=(typeof process!=='undefined'&&+process.env.LAMLO)||5,LAM_HI=(typeof process!=='undefined'&&+process.env.LAMHI)||12,SEED=20260602;
 // ---------- random + FFT
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function gauss(r){var u=1-r(),v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(6.283185307179586*v)}
@@ -52,7 +52,7 @@ function boxBlur(a,w,h,rad){var o=new Float32Array(a.length),t=new Float32Array(
 function embed(rgba,d4,amp,masked,chroma,out){var M=tile(d4),n=W*H,L=new Float32Array(n),L2=new Float32Array(n),i,y,x;
  for(i=0;i<n;i++){var v=.299*rgba[i*4]+.587*rgba[i*4+1]+.114*rgba[i*4+2];L[i]=v;L2[i]=v*v}
  var m1,m2;if(masked){m1=boxBlur(L,W,H,3);m2=boxBlur(L2,W,H,3)}
- for(y=0;y<H;y++)for(x=0;x<W;x++){i=y*W+x;var m=1;if(masked){var s=Math.sqrt(Math.max(0,m2[i]-m1[i]*m1[i])),t=(s-2)/10;t=t<0?0:t>1?1:t;m=FL+(1-FL)*t}
+ for(y=0;y<H;y++)for(x=0;x<W;x++){i=y*W+x;var m=1;if(masked){var s=Math.sqrt(Math.max(0,m2[i]-m1[i]*m1[i])),t=(s-S1)/(S2-S1);t=t<0?0:t>1?1:t;m=FL+(1-FL)*t}
   var d=amp*m*M[(y%T)*T+(x%T)];if(out)out[i]=d;for(var c=0;c<3;c++){var dd=chroma?(c===2?d:-.129*d):d,o=Math.round(rgba[i*4+c]+dd);rgba[i*4+c]=o<0?0:o>255?255:o}}
  return rgba}
 // ---------- reader
