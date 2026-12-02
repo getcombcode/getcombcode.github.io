@@ -143,7 +143,7 @@ for k in ("youtube", "tiktok", "instagram"):
             ser[n].append(max(a[n] - b[n], 0) if a and b else None)
     P[k]["series"] = ser
 json.dump(hist, open(hp, "w"))
-json.dump({"generated_at": dt.datetime.now().isoformat(timespec="seconds"), "platforms": P},
+json.dump({"generated_at": dt.datetime.now().isoformat(timespec="seconds"), "platforms": P, "history": hist},
           open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data.json"), "w"), indent=1)
 open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data.js"), "w").write("window.DATA=" + open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data.json")).read() + ";")
 if INGEST:
