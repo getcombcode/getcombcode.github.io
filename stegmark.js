@@ -2,7 +2,7 @@
    Camera-readable hidden mark: encoder and reader. A 128x128 tile (sync pattern + 6 shifted-pattern symbols, 4 data bytes + 2 parity bytes)
    is repeated over a 1024x768 picture at a very low strength. The reader straightens the photo, locks to the sync pattern, averages all tiles and reads the symbols. */
 (function(root){'use strict';
-var W=1024,H=768,T=128,G=6,GRID=16,SP=8,SEARCH=12,LAM_LO=(typeof process!=='undefined'&&+process.env.LAMLO)||8,LAM_HI=(typeof process!=='undefined'&&+process.env.LAMHI)||20,SEED=20260602;
+var W=1024,H=768,T=128,GMAX=15,KS=[4,6,8,12],G=7,K=4,GRID=16,SP=8,SEARCH=12,LAM_LO=(typeof process!=='undefined'&&+process.env.LAMLO)||8,LAM_HI=(typeof process!=='undefined'&&+process.env.LAMHI)||20,SEED=20260602;
 // ---------- random + FFT
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function gauss(r){var u=1-r(),v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(6.283185307179586*v)}
@@ -23,21 +23,27 @@ function bandField(rng){var re=new Float64Array(T*T),im=new Float64Array(T*T),i,
 var EXP=new Array(512),LOG=new Array(256);(function(){var x=1;for(var i=0;i<255;i++){EXP[i]=x;LOG[x]=i;x<<=1;if(x&256)x^=0x11D}for(i=255;i<512;i++)EXP[i]=EXP[i-255]})();
 function gm(a,b){return a===0||b===0?0:EXP[LOG[a]+LOG[b]]}function gd(a,b){return a===0?0:EXP[(LOG[a]-LOG[b]+255)%255]}
 function lag(xs,ys,x0){var s=0;for(var i=0;i<xs.length;i++){var t=ys[i];for(var j=0;j<xs.length;j++)if(j!==i)t=gm(t,gd(x0^xs[j],xs[i]^xs[j]));s^=t}return s}
-var PTS=[];for(var pi=0;pi<G;pi++)PTS.push(EXP[pi]);
-function rsEncode(d){return d.concat([lag(PTS.slice(0,4),d,PTS[4]),lag(PTS.slice(0,4),d,PTS[5])])}
-function rsDecode(syms,conf){var best=null,subs=[];for(var a=0;a<G;a++)for(var b=a+1;b<G;b++)for(var c=b+1;c<G;c++)for(var d=c+1;d<G;d++)subs.push([a,b,c,d]);
- subs.forEach(function(sub){var xs=sub.map(function(i){return PTS[i]}),ys=sub.map(function(i){return syms[i]}),full=[],agree=0,score=0;
-  for(var k=0;k<G;k++){full.push(lag(xs,ys,PTS[k]));if(full[k]===syms[k]){agree++;score+=conf[k]}}
-  if(!best||agree>best.agree||(agree===best.agree&&score>best.score))best={agree:agree,score:score,data:full.slice(0,4)}});return best}
+var PTS=[];for(var pi=0;pi<GMAX;pi++)PTS.push(EXP[pi]);
+function setK(k){K=k;G=k+3}
+function rsEncode(d){var k=d.length,out=d.slice(),xs=PTS.slice(0,k);for(var j=k;j<k+3;j++)out.push(lag(xs,d,PTS[j]));return out}
+// accepts if all G symbols fit one polynomial, or all but one (single wrong symbol corrected; 2 extra checks remain)
+function rsDecode(syms,conf,k){var g=syms.length,i,j,best=null;
+ function tryDrop(drop){var idx=[];for(i=0;i<g;i++)if(i!==drop)idx.push(i);var use=idx.slice(0,k),xs=use.map(function(q){return PTS[q]}),ys=use.map(function(q){return syms[q]}),agree=0;
+  for(j=0;j<idx.length;j++)if(lag(xs,ys,PTS[idx[j]])===syms[idx[j]])agree++;
+  if(agree===idx.length){var d=[];for(var m=0;m<k;m++)d.push(lag(xs,ys,PTS[m]));return d}return null}
+ var d0=tryDrop(-1);if(d0)return {ok:true,agree:g,data:d0,fixed:-1};
+ var order=[];for(i=0;i<g;i++)order.push(i);order.sort(function(a,b){return conf[a]-conf[b]});
+ for(var q=0;q<g;q++){var dd=tryDrop(order[q]);if(dd)return {ok:true,agree:g-1,data:dd,fixed:order[q]}}
+ return {ok:false,agree:0,data:null}}
 // ---------- scheme (deterministic from SEED)
 var S=null;
-function scheme(){if(S)return S;var rng=mulberry32(SEED),R=bandField(rng),B=[];for(var g=0;g<G;g++)B.push(bandField(rng));
+function scheme(){if(S)return S;var rng=mulberry32(SEED),R=bandField(rng),B=[];for(var g=0;g<GMAX;g++)B.push(bandField(rng));
  function conjF(p){var re=new Float64Array(T*T),im=new Float64Array(T*T);for(var i=0;i<T*T;i++)re[i]=p[i];fft2(re,im,false);for(i=0;i<T*T;i++)im[i]=-im[i];return {re:re,im:im}}
  S={R:R,B:B,cR:conjF(R),cB:B.map(conjF)};return S}
 function xcorr(E,cp){var re=new Float64Array(T*T),im=new Float64Array(T*T),i;for(i=0;i<T*T;i++)re[i]=E[i];fft2(re,im,false);
  for(i=0;i<T*T;i++){var a=re[i],b=im[i];re[i]=a*cp.re[i]-b*cp.im[i];im[i]=a*cp.im[i]+b*cp.re[i]}fft2(re,im,true);var o=new Float32Array(T*T);for(i=0;i<T*T;i++)o[i]=re[i];return o}
 function tile(d4){var s=scheme(),sy=rsEncode(d4),M=new Float32Array(s.R),g,y,x;
- for(g=0;g<G;g++){var dy=SP*(sy[g]>>4),dx=SP*(sy[g]&15);for(y=0;y<T;y++)for(x=0;x<T;x++)M[((y+dy)%T)*T+(x+dx)%T]+=s.B[g][y*T+x]}
+ for(g=0;g<sy.length;g++){var dy=SP*(sy[g]>>4),dx=SP*(sy[g]&15);for(y=0;y<T;y++)for(x=0;x<T;x++)M[((y+dy)%T)*T+(x+dx)%T]+=s.B[g][y*T+x]}
  var v=0;for(var i=0;i<T*T;i++)v+=M[i]*M[i];v=Math.sqrt(v/(T*T));for(i=0;i<T*T;i++)M[i]/=v;return M}
 // ---------- embed: rgba is W*H*4 (Uint8ClampedArray), modified in place
 function boxBlur(a,w,h,rad){var o=new Float32Array(a.length),t=new Float32Array(a.length),x,y,s,k,n=2*rad+1;
@@ -89,14 +95,15 @@ function fold(Lh){var th=H/T,tw=W/T,E=new Float32Array(T*T),i,j,y,x;for(i=0;i<th
 function frameTile(rgba,w,h,corners,doRefine,chroma){var g=toGray(rgba,w,h,chroma),L=rectify(g,w,h,corners),Lh=highpass(L);if(doRefine!==false)Lh=refine(Lh,2);
  var E=fold(Lh),c=xcorr(E,scheme().cR),bi=0,bv=-1e30;for(var i=0;i<T*T;i++)if(c[i]>bv){bv=c[i];bi=i}
  var ky=(bi/T)|0,kx=bi%T,Es=new Float32Array(T*T);for(var y=0;y<T;y++)for(var x=0;x<T;x++)Es[y*T+x]=E[((y+ky)%T)*T+(x+kx)%T];return Es}
-function readTile(Es){var s=scheme(),syms=[],conf=[];
- for(var g=0;g<G;g++){var c=xcorr(Es,s.cB[g]),vals=new Float32Array(GRID*GRID),mean=0,sd=0,a,b;
+function readTile(Es){var s=scheme(),allS=[],allC=[];
+ for(var g=0;g<GMAX;g++){var c=xcorr(Es,s.cB[g]),vals=new Float32Array(GRID*GRID),mean=0,sd=0,a,b;
   for(a=0;a<GRID;a++)for(b=0;b<GRID;b++){var mx=-1e30;for(var dy=-1;dy<=1;dy++)for(var dx=-1;dx<=1;dx++){var v=c[((SP*a+dy+T)%T)*T+(SP*b+dx+T)%T];if(v>mx)mx=v}vals[a*GRID+b]=mx;mean+=mx}
   mean/=GRID*GRID;for(a=0;a<vals.length;a++)sd+=(vals[a]-mean)*(vals[a]-mean);sd=Math.sqrt(sd/vals.length)+1e-9;
   var b1=0,b2=-1;for(a=1;a<vals.length;a++){if(vals[a]>vals[b1]){b2=b1;b1=a}else if(b2<0||vals[a]>vals[b2])b2=a}
-  syms.push(b1);conf.push((vals[b1]-vals[b2])/sd)}
- var r=rsDecode(syms,conf);return {ok:r.agree===G,agree:r.agree,data:r.data,syms:syms,conf:conf}}
+  allS.push(b1);allC.push((vals[b1]-vals[b2])/sd)}
+ for(var ki=0;ki<KS.length;ki++){var k=KS[ki],r=rsDecode(allS.slice(0,k+3),allC.slice(0,k+3),k);if(r.ok)return {ok:true,agree:r.agree,data:r.data,k:k,fixed:r.fixed,syms:allS,conf:allC}}
+ return {ok:false,agree:0,data:[0,0,0,0],syms:allS,conf:allC}}
 function decode(rgba,w,h,corners,doRefine,chroma){return readTile(frameTile(rgba,w,h,corners,doRefine,chroma))}
-var API={homographyPublic:homography,W:W,H:H,T:T,embed:embed,decode:decode,frameTile:frameTile,readTile:readTile,tile:tile,rsEncode:rsEncode};
+var API={KS:KS,homographyPublic:homography,W:W,H:H,T:T,embed:embed,decode:decode,frameTile:frameTile,readTile:readTile,tile:tile,rsEncode:rsEncode};
 if(typeof module==='object'&&module.exports)module.exports=API;else root.STEGMARK=API;
 })(typeof window!=='undefined'?window:globalThis);
