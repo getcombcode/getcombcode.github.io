@@ -10,14 +10,14 @@ canvas{width:100%;height:auto;display:block;border-radius:6px;background:#eee;ma
 a.dl{display:block;text-align:center;padding:13px;border-radius:12px;background:#111;color:#fff;text-decoration:none;font-weight:700;margin:8px 0}[hidden]{display:none!important}.note{font-size:13px;color:#555;margin-top:18px}
 </style></head><body><main>
 <h1>Invisible mark</h1>
-<p class="s">Hide a short code in a picture so a phone camera can read it back from a screen. Experimental. Nothing leaves your device.</p>
+<p class="s">Hide a short code (up to 12 characters) in a picture so a phone camera can read it back from a screen. Experimental. Nothing leaves your device.</p>
 <div class="tabs"><button id="t1" aria-selected="true">Make</button><button id="t2" aria-selected="false">Scan</button></div>
 <section id="mk">
 <label class="up" for="fi">Choose a picture</label><input type="file" id="fi" accept="image/*,.heic,.heif" hidden>
 <div class="cap" id="fn">JPEG, PNG or HEIC. It is cropped to 4:3.</div>
-<label for="cd">Code (up to 4 characters, A-Z a-z 0-9)</label><input type="text" id="cd" maxlength="4" value="Avi7" autocomplete="off">
+<label for="cd">Code (up to 12 characters: letters, numbers, basic symbols)</label><input type="text" id="cd" maxlength="12" value="Avi7" autocomplete="off"><div class="cap" id="cc">4 characters: needs about strength 2.5.</div>
 <label for="am">Strength: <span id="av">2.5</span> (lower is harder to see and harder to read)</label><input type="range" id="am" min="1" max="6" step="0.5" value="2.5">
-<button class="b" id="go" disabled>Make marked picture</button>
+<label style="font-weight:400"><input type="checkbox" id="fr" checked> Add the scan frame to the picture (recommended: lets the scanner lock on by itself)</label><button class="b" id="go" disabled>Make marked picture</button>
 <div id="mo" hidden><canvas id="mc"></canvas><button class="b g" id="fs">Show full screen for scanning</button><div class="cap" id="mr"></div><a class="dl" id="dl" download="marked.png">Download PNG</a><div class="cap">Full screen adds a white frame around the picture so the scanner can lock onto it by itself. Show this picture full size on a screen, then scan it from the Scan tab with another phone. Save as PNG; JPEG or chat apps may weaken the mark.</div></div>
 </section>
 <section id="sc" hidden>
@@ -37,14 +37,19 @@ $('t1').onclick=function(){tab(true)};$('t2').onclick=function(){tab(false)};
 var src=null;
 function loadAny(f){return COMBHEIC.open(f).then(function(h){if(h)return h;return new Promise(function(res,rej){var u=URL.createObjectURL(f),im=new Image();im.onload=function(){URL.revokeObjectURL(u);res(im)};im.onerror=function(){URL.revokeObjectURL(u);rej(new Error('Could not read that file. Use a JPEG, PNG or HEIC photo.'))};im.src=u})})}
 $('fi').onchange=function(){var f=this.files[0];if(!f)return;$('fn').textContent='Loading...';loadAny(f).then(function(im){var c=document.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d'),nw=im.naturalWidth,nh=im.naturalHeight,s=Math.max(W/nw,H/nh),w=nw*s,h=nh*s;x.drawImage(im,(W-w)/2,(H-h)/2,w,h);src=c;$('fn').textContent=nw+' x '+nh+' picture ready.';$('go').disabled=false}).catch(function(e){$('fn').textContent=e.message})};
-$('am').oninput=function(){var v=+this.value;$('av').textContent=v.toFixed(1);};
-$('go').onclick=function(){if(!src)return;var code=($('cd').value||'').replace(/[^A-Za-z0-9]/g,'').padEnd(4,'_').slice(0,4),d=[];for(var i=0;i<4;i++)d.push(code.charCodeAt(i)&255);
- var b=$('go');b.disabled=true;b.textContent='Working...';setTimeout(function(){var x=src.getContext('2d'),id=x.getImageData(0,0,W,H);var o0=new Uint8ClampedArray(id.data);S.embed(id.data,d,+$('am').value,true);var q=0;for(var k=0;k<o0.length;k+=4)for(var cc=0;cc<3;cc++){var df=id.data[k+cc]-o0[k+cc];q+=df*df}$('mr').textContent='Measured change: '+Math.sqrt(q/(W*H*3)).toFixed(2)+' levels RMS out of 255.';var c=$('mc');c.width=W;c.height=H;c.getContext('2d').putImageData(id,0,0);
-  c.toBlob(function(bl){$('dl').href=URL.createObjectURL(bl);$('mo').hidden=false;b.disabled=false;b.textContent='Make marked picture'},'image/png')},30)};
+var touched=false,SUG={4:2.5,6:3,8:3.5,12:4.5};function kOf(n){return n<=4?4:n<=6?6:n<=8?8:12}
+$('cd').oninput=function(){var n=this.value.length||1,k=kOf(n);$('cc').textContent=n+' character'+(n>1?'s':'')+' uses '+k+' slots: needs about strength '+SUG[k]+' to read reliably.';if(!touched){$('am').value=SUG[k];$('av').textContent=SUG[k].toFixed(1)}};
+$('am').oninput=function(){touched=true;var v=+this.value;$('av').textContent=v.toFixed(1);};
+var A=64,FW=W+2*A+64,FH=H+2*A+64,fcan=null;
+function frameCanvas(pic){var c=document.createElement('canvas');c.width=FW;c.height=FH;var x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,FW,FH);x.fillStyle='#fff';x.fillRect(32,32,W+2*A,H+2*A);x.fillStyle='#000';x.fillRect(56,56,W+2*A-48,H+2*A-48);x.drawImage(pic,32+A,32+A);return c}
+$('go').onclick=function(){if(!src)return;var raw=($('cd').value||'').replace(/[^\x20-\x7e]/g,''),k=kOf(Math.max(raw.length,1)),d=[];for(var i=0;i<k;i++)d.push(i<raw.length?raw.charCodeAt(i)&255:0);
+ var b=$('go');b.disabled=true;b.textContent='Working...';setTimeout(function(){var x=src.getContext('2d'),id=x.getImageData(0,0,W,H);var o0=new Uint8ClampedArray(id.data);S.embed(id.data,d,+$('am').value,true);var q=0;for(var kk=0;kk<o0.length;kk+=4)for(var cc=0;cc<3;cc++){var df=id.data[kk+cc]-o0[kk+cc];q+=df*df}$('mr').textContent='Measured change: '+Math.sqrt(q/(W*H*3)).toFixed(2)+' levels RMS out of 255. Slots used: '+k+'.';
+  var pc=document.createElement('canvas');pc.width=W;pc.height=H;pc.getContext('2d').putImageData(id,0,0);var fin=$('fr').checked?frameCanvas(pc):pc;fcan=frameCanvas(pc);var c=$('mc');c.width=fin.width;c.height=fin.height;c.getContext('2d').drawImage(fin,0,0);
+  fin.toBlob(function(bl){$('dl').href=URL.createObjectURL(bl);$('mo').hidden=false;b.disabled=false;b.textContent='Make marked picture'},'image/png')},30)};
 // ---- scanner
 var stream=null,vid=null,timer=null,busy=false,avg=null,nfr=0,single=0,MAXN=10;
 function guide(w,h){var gw=Math.min(.92*w,.92*h*4/3),gh=gw*3/4,x=(w-gw)/2,y=(h-gh)/2;return {x:x,y:y,w:gw,h:gh,c:[[x,y],[x+gw,y],[x+gw,y+gh],[x,y+gh]]}}
-function show(r,frames){var txt=String.fromCharCode.apply(null,r.data);$('rs').className='res '+(r.ok?'ok':'');$('rs').textContent=r.ok?'Code: '+txt:'Reading...';$('st').textContent=(r.ok?'Read from ':'Frames used: ')+frames+(r.ok?' frame(s). ':'. ')+'Symbols agreeing: '+r.agree+' of 6.'}
+function show(r,frames){var txt=r.ok?String.fromCharCode.apply(null,r.data.filter(function(v){return v}).map(function(v){return v})):'';$('rs').className='res '+(r.ok?'ok':'');$('rs').textContent=r.ok?'Code: '+txt:'Reading...';$('st').textContent=(r.ok?'Read from ':'Frames used: ')+frames+(r.ok?' frame(s). ':'. ')+(r.ok?'Slots: '+r.k+'.':'Reading...')}
 function addFrame(rgba,w,h,corners){var Es=S.frameTile(rgba,w,h,corners,true),r1=S.readTile(Es);
  if(!avg){avg=new Float32Array(Es.length);nfr=0}nfr=Math.min(nfr+1,MAXN);for(var i=0;i<avg.length;i++)avg[i]+=(Es[i]-avg[i])/nfr;
  var r2=S.readTile(avg);return r1.ok?{r:r1,n:1}:{r:r2,n:nfr}}
@@ -60,10 +65,9 @@ $('pf').onchange=function(){var f=this.files[0];if(!f)return;$('st').textContent
   setTimeout(function(){try{var o=addFrame(fr.data,w,h,g.c);show(o.r,1);x.strokeStyle='#fff';x.lineWidth=Math.max(3,w/200);x.strokeRect(g.x,g.y,g.w,g.h)}catch(e){$('st').textContent='Error: '+e.message}},20)}).catch(function(e){$('st').textContent=e.message})};
 
 // ---- full screen with detection frame: picture at (64,64) size 1024x768 inside a white ring (outer rect -> 1152x896)
-var A=64;
-$('fs').onclick=function(){var o=$('ov'),c=$('oc'),dpr=window.devicePixelRatio||1;o.hidden=false;c.width=Math.round(innerWidth*dpr);c.height=Math.round(innerHeight*dpr);var x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);
- var s=Math.min(c.width/(W+2*A),c.height/(H+2*A)),ox=(c.width-s*(W+2*A))/2,oy=(c.height-s*(H+2*A))/2;x.fillStyle='#fff';x.fillRect(ox,oy,s*(W+2*A),s*(H+2*A));x.fillStyle='#000';x.fillRect(ox+s*24,oy+s*24,s*(W+2*A-48),s*(H+2*A-48));
- x.imageSmoothingQuality='high';x.drawImage($('mc'),ox+s*A,oy+s*A,s*W,s*H)};
+
+$('fs').onclick=function(){if(!fcan)return;var o=$('ov'),c=$('oc'),dpr=window.devicePixelRatio||1;o.hidden=false;c.width=Math.round(innerWidth*dpr);c.height=Math.round(innerHeight*dpr);var x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);
+ var s=Math.min(c.width/FW,c.height/FH);x.imageSmoothingQuality='high';x.drawImage(fcan,(c.width-s*FW)/2,(c.height-s*FH)/2,s*FW,s*FH)};
 $('ov').onclick=function(){this.hidden=true};
 // ---- find the white ring in a camera frame; returns 4 picture corners or null
 function detect(rgba,w,h){var sc=Math.min(1,320/w),dw=Math.round(w*sc),dh=Math.round(h*sc),c=document.createElement('canvas');c.width=dw;c.height=dh;var cx=c.getContext('2d',{willReadFrequently:true}),tmp=detect.t||(detect.t=document.createElement('canvas'));tmp.width=w;tmp.height=h;tmp.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(rgba),w,h),0,0);cx.drawImage(tmp,0,0,dw,dh);
