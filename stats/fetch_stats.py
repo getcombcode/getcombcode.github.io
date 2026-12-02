@@ -61,6 +61,11 @@ def ga4(tok):
             ("Page views by hour of day (property time zone)", "hour", "screenPageViews", 24, True)):
         r2 = brk(d, m, n, od)
         if r2: ex[t] = r2
+    try:
+        hh = http(u, json.dumps({"dateRanges": [{"startDate": "3daysAgo", "endDate": "today"}], "dimensions": [{"name": "dateHour"}],
+            "metrics": [{"name": "screenPageViews"}], "orderBys": [{"dimension": {"dimensionName": "dateHour"}}], "limit": 100}).encode(), h)
+        o["hourly"] = [[x["dimensionValues"][0]["value"], int(x["metricValues"][0]["value"])] for x in hh.get("rows", [])]
+    except Exception: o["hourly"] = []
     o["extra"] = ex
     return o
 
