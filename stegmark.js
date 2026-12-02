@@ -2,7 +2,7 @@
    Camera-readable hidden mark: encoder and reader. A 128x128 tile (sync pattern + 6 shifted-pattern symbols, 4 data bytes + 2 parity bytes)
    is repeated over a 1024x768 picture at a very low strength. The reader straightens the photo, locks to the sync pattern, averages all tiles and reads the symbols. */
 (function(root){'use strict';
-var W=1024,H=768,T=128,G=6,GRID=16,SP=8,SEARCH=12,LAM_LO=10,LAM_HI=30,SEED=20260602;
+var W=1024,H=768,T=128,G=6,GRID=16,SP=8,SEARCH=12,LAM_LO=(typeof process!=='undefined'&&+process.env.LAMLO)||8,LAM_HI=(typeof process!=='undefined'&&+process.env.LAMHI)||20,SEED=20260602;
 // ---------- random + FFT
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function gauss(r){var u=1-r(),v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(6.283185307179586*v)}
@@ -43,11 +43,11 @@ function tile(d4){var s=scheme(),sy=rsEncode(d4),M=new Float32Array(s.R),g,y,x;
 function boxBlur(a,w,h,rad){var o=new Float32Array(a.length),t=new Float32Array(a.length),x,y,s,k,n=2*rad+1;
  for(y=0;y<h;y++){s=0;for(k=-rad;k<=rad;k++)s+=a[y*w+Math.min(w-1,Math.max(0,k))];for(x=0;x<w;x++){t[y*w+x]=s/n;s+=a[y*w+Math.min(w-1,x+rad+1)]-a[y*w+Math.max(0,x-rad)]}}
  for(x=0;x<w;x++){s=0;for(k=-rad;k<=rad;k++)s+=t[Math.min(h-1,Math.max(0,k))*w+x];for(y=0;y<h;y++){o[y*w+x]=s/n;s+=t[Math.min(h-1,y+rad+1)*w+x]-t[Math.max(0,y-rad)*w+x]}}return o}
-function embed(rgba,d4,amp,masked){var M=tile(d4),n=W*H,L=new Float32Array(n),L2=new Float32Array(n),i,y,x;
+function embed(rgba,d4,amp,masked,chroma){var M=tile(d4),n=W*H,L=new Float32Array(n),L2=new Float32Array(n),i,y,x;
  for(i=0;i<n;i++){var v=.299*rgba[i*4]+.587*rgba[i*4+1]+.114*rgba[i*4+2];L[i]=v;L2[i]=v*v}
  var m1,m2;if(masked){m1=boxBlur(L,W,H,3);m2=boxBlur(L2,W,H,3)}
  for(y=0;y<H;y++)for(x=0;x<W;x++){i=y*W+x;var m=1;if(masked){var s=Math.sqrt(Math.max(0,m2[i]-m1[i]*m1[i])),t=(s-2)/10;t=t<0?0:t>1?1:t;m=.35+.65*t}
-  var d=amp*m*M[(y%T)*T+(x%T)];for(var c=0;c<3;c++){var o=Math.round(rgba[i*4+c]+d);rgba[i*4+c]=o<0?0:o>255?255:o}}
+  var d=amp*m*M[(y%T)*T+(x%T)];for(var c=0;c<3;c++){var dd=chroma?(c===2?d:-.129*d):d,o=Math.round(rgba[i*4+c]+dd);rgba[i*4+c]=o<0?0:o>255?255:o}}
  return rgba}
 // ---------- reader
 function homography(dst,src){ // maps dst points to src points; 4 correspondences, solve 8x8
@@ -56,9 +56,10 @@ function homography(dst,src){ // maps dst points to src points; 4 correspondence
 function solve(A,b){var n=b.length,i,j,k;for(i=0;i<n;i++){var p=i;for(j=i+1;j<n;j++)if(Math.abs(A[j][i])>Math.abs(A[p][i]))p=j;var t=A[i];A[i]=A[p];A[p]=t;var tb=b[i];b[i]=b[p];b[p]=tb;
  for(j=i+1;j<n;j++){var f=A[j][i]/A[i][i];for(k=i;k<n;k++)A[j][k]-=f*A[i][k];b[j]-=f*b[i]}}
  var x=new Array(n);for(i=n-1;i>=0;i--){var s=b[i];for(j=i+1;j<n;j++)s-=A[i][j]*x[j];x[i]=s/A[i][i]}return x}
-function toGray(rgba,w,h){var g=new Float32Array(w*h);for(var i=0;i<w*h;i++)g[i]=.299*rgba[i*4]+.587*rgba[i*4+1]+.114*rgba[i*4+2];return g}
-function bil(g,w,h,x,y){if(x<0)x=0;if(y<0)y=0;if(x>w-1.001)x=w-1.001;if(y>h-1.001)y=h-1.001;var x0=x|0,y0=y|0,fx=x-x0,fy=y-y0,i=y0*w+x0;
- return (g[i]*(1-fx)+g[i+1]*fx)*(1-fy)+(g[i+w]*(1-fx)+g[i+w+1]*fx)*fy}
+function toGray(rgba,w,h,chroma){var g=new Float32Array(w*h);if(chroma){for(var j=0;j<w*h;j++)g[j]=rgba[j*4+2]-.5*(rgba[j*4]+rgba[j*4+1]);return g}for(var i=0;i<w*h;i++)g[i]=.299*rgba[i*4]+.587*rgba[i*4+1]+.114*rgba[i*4+2];return g}
+function cw(t){var a=-.5;t=Math.abs(t);return t<1?(a+2)*t*t*t-(a+3)*t*t+1:t<2?a*t*t*t-5*a*t*t+8*a*t-4*a:0}
+function bil(g,w,h,x,y){if(x<1)x=1;if(y<1)y=1;if(x>w-2.001)x=w-2.001;if(y>h-2.001)y=h-2.001;var x0=x|0,y0=y|0,fx=x-x0,fy=y-y0,wx0=cw(1+fx),wx1=cw(fx),wx2=cw(1-fx),wx3=cw(2-fx),s=0,i=(y0-1)*w+x0-1,r,v;
+ for(r=0;r<4;r++,i+=w){v=g[i]*wx0+g[i+1]*wx1+g[i+2]*wx2+g[i+3]*wx3;s+=v*cw(r-1-fy)}return s}
 function rectify(g,w,h,corners){var hm=homography([[0,0],[W,0],[W,H],[0,H]],corners),o=new Float32Array(W*H);
  for(var y=0;y<H;y++)for(var x=0;x<W;x++){var d=hm[6]*x+hm[7]*y+1,u=(hm[0]*x+hm[1]*y+hm[2])/d,v=(hm[3]*x+hm[4]*y+hm[5])/d;o[y*W+x]=bil(g,w,h,u,v)}return o}
 var KER=(function(){var s=5,r=15,k=new Float32Array(2*r+1),t=0;for(var i=-r;i<=r;i++){k[i+r]=Math.exp(-i*i/(2*s*s));t+=k[i+r]}for(i=0;i<k.length;i++)k[i]/=t;return k})();
@@ -85,7 +86,7 @@ function refine(Lh,iters){var s=scheme(),th=H/T,tw=W/T,it;
 function fold(Lh){var th=H/T,tw=W/T,E=new Float32Array(T*T),i,j,y,x;for(i=0;i<th;i++)for(j=0;j<tw;j++)for(y=0;y<T;y++)for(x=0;x<T;x++)E[y*T+x]+=Lh[(i*T+y)*W+j*T+x];
  for(i=0;i<T*T;i++)E[i]/=th*tw;return E}
 // one frame -> phase-aligned folded tile
-function frameTile(rgba,w,h,corners,doRefine){var g=toGray(rgba,w,h),L=rectify(g,w,h,corners),Lh=highpass(L);if(doRefine!==false)Lh=refine(Lh,2);
+function frameTile(rgba,w,h,corners,doRefine,chroma){var g=toGray(rgba,w,h,chroma),L=rectify(g,w,h,corners),Lh=highpass(L);if(doRefine!==false)Lh=refine(Lh,2);
  var E=fold(Lh),c=xcorr(E,scheme().cR),bi=0,bv=-1e30;for(var i=0;i<T*T;i++)if(c[i]>bv){bv=c[i];bi=i}
  var ky=(bi/T)|0,kx=bi%T,Es=new Float32Array(T*T);for(var y=0;y<T;y++)for(var x=0;x<T;x++)Es[y*T+x]=E[((y+ky)%T)*T+(x+kx)%T];return Es}
 function readTile(Es){var s=scheme(),syms=[],conf=[];
@@ -95,7 +96,7 @@ function readTile(Es){var s=scheme(),syms=[],conf=[];
   var b1=0,b2=-1;for(a=1;a<vals.length;a++){if(vals[a]>vals[b1]){b2=b1;b1=a}else if(b2<0||vals[a]>vals[b2])b2=a}
   syms.push(b1);conf.push((vals[b1]-vals[b2])/sd)}
  var r=rsDecode(syms,conf);return {ok:r.agree===G,agree:r.agree,data:r.data,syms:syms,conf:conf}}
-function decode(rgba,w,h,corners,doRefine){return readTile(frameTile(rgba,w,h,corners,doRefine))}
-var API={W:W,H:H,T:T,embed:embed,decode:decode,frameTile:frameTile,readTile:readTile,tile:tile,rsEncode:rsEncode};
+function decode(rgba,w,h,corners,doRefine,chroma){return readTile(frameTile(rgba,w,h,corners,doRefine,chroma))}
+var API={homographyPublic:homography,W:W,H:H,T:T,embed:embed,decode:decode,frameTile:frameTile,readTile:readTile,tile:tile,rsEncode:rsEncode};
 if(typeof module==='object'&&module.exports)module.exports=API;else root.STEGMARK=API;
 })(typeof window!=='undefined'?window:globalThis);
