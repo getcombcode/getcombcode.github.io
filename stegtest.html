@@ -22,7 +22,7 @@ button.b:disabled{background:#b9c5f5}
 <div><label for="cv">Picture</label><select id="cv"><option value="sky">Flat sky (hard case)</option><option value="grad">Smooth gradient (hard case)</option><option value="face">Portrait / skin tones</option><option value="busy">Busy texture</option><option value="own">My own image</option></select></div>
 <div><label for="md">Method</label><select id="md"><option value="lm">Luma texture, masked to detail</option><option value="cm">Color-only texture, masked to detail</option><option value="lu">Luma texture, no mask (for comparison)</option></select></div>
 </div>
-<div id="ownw" hidden class="row one"><input type="file" id="own" accept="image/*"></div>
+<div id="ownw" hidden class="row one"><input type="file" id="own" accept="image/jpeg,image/png,image/webp,image/*"><div class="cap" id="oe">Pick a photo from your gallery. It stays on your device.</div></div>
 <label for="amp">Strength: <span id="av">2.0</span> levels (out of 255)</label><input type="range" id="amp" min="0.5" max="8" step="0.5" value="2">
 <div class="tabs"><button id="t1" aria-selected="true">Compare</button><button id="t2" aria-selected="false">Blind test</button></div>
 <section id="cmp">
@@ -51,11 +51,11 @@ function boxBlur(a,w,h,rad){var o=new Float32Array(a.length),t=new Float32Array(
  return o}
 // band-limited pseudo-random field, unit std: periods of about 4 to 14 px
 var pat=null;
-function pattern(){if(pat)return pat;var r=rng(20260602),n=W*H,a=new Float32Array(n),i;for(i=0;i<n;i++)a[i]=gauss(r);
+function pattern(){if(pat&&pat.length===W*H)return pat;var r=rng(20260602),n=W*H,a=new Float32Array(n),i;for(i=0;i<n;i++)a[i]=gauss(r);
  var b1=boxBlur(boxBlur(a,W,H,1),W,H,1),b2=boxBlur(boxBlur(boxBlur(a,W,H,3),W,H,3),W,H,3),p=new Float32Array(n),s=0;
  for(i=0;i<n;i++){p[i]=b1[i]-b2[i];s+=p[i]*p[i]}s=Math.sqrt(s/n);for(i=0;i<n;i++)p[i]/=s;pat=p;return p}
 // ---- covers (drawn at W x H)
-function drawCover(kind){var c=document.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d'),g,i,r=rng(7);
+function drawCover(kind){W=1024;H=768;var c=document.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d'),g,i,r=rng(7);
  if(kind==='sky'){g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#4a86d8');g.addColorStop(1,'#b8d8f2');x.fillStyle=g;x.fillRect(0,0,W,H);
   for(i=0;i<9;i++){var cx=r()*W,cy=H*.2+r()*H*.55,rd=90+r()*160;g=x.createRadialGradient(cx,cy,0,cx,cy,rd);g.addColorStop(0,'rgba(255,255,255,.5)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,W,H)}}
  else if(kind==='grad'){g=x.createLinearGradient(0,0,W,H*.4);g.addColorStop(0,'#2c2c30');g.addColorStop(.5,'#8a8a92');g.addColorStop(1,'#e2e2e6');x.fillStyle=g;x.fillRect(0,0,W,H)}
@@ -70,7 +70,7 @@ function drawCover(kind){var c=document.createElement('canvas');c.width=W;c.heig
   x.putImageData(d,0,0)}
  return c}
 var cover=null,orig=null,mask=null,emb=null,mode='lm';
-function loadCover(c){var x=c.getContext('2d'),d=x.getImageData(0,0,W,H);orig=d.data;
+function loadCover(c){W=c.width;H=c.height;pat=null;var x=c.getContext('2d'),d=x.getImageData(0,0,W,H);orig=d.data;
  var n=W*H,l=new Float32Array(n),l2=new Float32Array(n),i;for(i=0;i<n;i++){var v=.299*orig[i*4]+.587*orig[i*4+1]+.114*orig[i*4+2];l[i]=v;l2[i]=v*v}
  var m1=boxBlur(l,W,H,3),m2=boxBlur(l2,W,H,3);mask=new Float32Array(n);
  for(i=0;i<n;i++){var s=Math.sqrt(Math.max(0,m2[i]-m1[i]*m1[i]));var t=(s-2)/10;t=t<0?0:t>1?1:t;mask[i]=.35+.65*t}
@@ -86,8 +86,10 @@ function amp(){return +$('amp').value}
 function render(){if(!orig)return;emb=embed(amp());var st=window.STEGTEST.embedStats(mode,amp());if(st)$('en').textContent='Average change: '+st.rms.toFixed(2)+' levels, largest '+st.max+' (of 255).';put($('c0'),orig);put($('c1'),emb);if(!$('c2').hidden)put($('c2'),diff());if(!$('bld').hidden&&!locked)round()}
 function pick(kind){return new Promise(function(r){r(drawCover(kind))})}
 function setCover(){var k=$('cv').value;$('ownw').hidden=k!=='own';if(k==='own'){if(ownC)loadCover(ownC);return}loadCover(drawCover(k))}
-var ownC=null;$('own').onchange=function(){var f=this.files[0];if(!f)return;var u=URL.createObjectURL(f),im=new Image();im.onload=function(){var c=document.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d');
- var s=Math.max(W/im.naturalWidth,H/im.naturalHeight),w=im.naturalWidth*s,h=im.naturalHeight*s;x.drawImage(im,(W-w)/2,(H-h)/2,w,h);URL.revokeObjectURL(u);ownC=c;loadCover(c)};im.src=u};
+var ownC=null;$('own').onchange=function(){var f=this.files[0];if(!f)return;$('oe').textContent='Loading...';var u=URL.createObjectURL(f),im=new Image();
+ im.onerror=function(){URL.revokeObjectURL(u);$('oe').textContent='Could not read that file. Use a JPEG or PNG (browsers cannot open HEIC; in the gallery, share or save it as JPEG).'};
+ im.onload=function(){var nw=im.naturalWidth,nh=im.naturalHeight,s=Math.min(1,1024/Math.max(nw,nh)),w=Math.max(16,Math.round(nw*s)),h=Math.max(16,Math.round(nh*s));
+  var c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);URL.revokeObjectURL(u);ownC=c;$('oe').textContent=nw+' x '+nh+' photo, shown at '+w+' x '+h+'.';loadCover(c)};im.src=u};
 $('cv').onchange=function(){setCover();resetScore()};$('md').onchange=function(){mode=this.value;render();resetScore()};
 $('amp').oninput=function(){$('av').textContent=(+this.value).toFixed(1);render();resetScore()};
 function tab(a){$('cmp').hidden=!a;$('bld').hidden=a;$('t1').setAttribute('aria-selected',a);$('t2').setAttribute('aria-selected',!a);if(!a)round()}
@@ -103,7 +105,7 @@ function round(){if(!orig)return;locked=false;$('rs').textContent='';$('rs').cla
  ans=Math.random()<.5?1:2;var e=emb||embed(amp());put($('ba'),ans===1?e:orig);put($('bb'),ans===2?e:orig);updSc()}
 function guess(g){if(locked)return;locked=true;tot++;var ok=g===ans;if(ok)right++;$('rs').textContent=ok?'Correct: picture '+ans+' had it.':'Wrong: picture '+ans+' had it.';$('rs').className='res '+(ok?'ok':'no');$('nx').hidden=false;$('p1').disabled=$('p2').disabled=true;updSc()}
 $('p1').onclick=function(){guess(1)};$('p2').onclick=function(){guess(2)};$('nx').onclick=round;$('rst').onclick=resetScore;
-window.STEGTEST={W:W,H:H,embedStats:function(m,a){var keep=mode;mode=m;var e=embed(a);mode=keep;var s=0,mx=0,i;for(i=0;i<W*H*4;i++)if(i%4!==3){var d=e[i]-orig[i];s+=d*d;mx=Math.max(mx,Math.abs(d))}return{rms:Math.sqrt(s/(W*H*3)),max:mx}},setCover:function(k){$('cv').value=k;setCover()}};
+window.STEGTEST={embedStats:function(m,a){var keep=mode;mode=m;var e=embed(a);mode=keep;var s=0,mx=0,i;for(i=0;i<W*H*4;i++)if(i%4!==3){var d=e[i]-orig[i];s+=d*d;mx=Math.max(mx,Math.abs(d))}return{rms:Math.sqrt(s/(W*H*3)),max:mx}},setCover:function(k){$('cv').value=k;setCover()}};
 setCover();
 })();
 </script></body></html>
