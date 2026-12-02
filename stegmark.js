@@ -89,11 +89,20 @@ function refine(Lh,iters){var s=scheme(),th=H/T,tw=W/T,it;
    var act=res.filter(function(_,q){return keep[q]}).sort(function(a,b){return a-b}),med=act[act.length>>1];keep=res.map(function(v){return v<Math.max(1.5,2.5*med)?1:0})}
   var o=new Float32Array(W*H);for(y=0;y<H;y++)for(x=0;x<W;x++){var sx2=x+A[0][0]*x+A[0][1]*y+A[0][2],sy2=y+A[1][0]*x+A[1][1]*y+A[1][2];o[y*W+x]=bil(Lh,W,H,sx2,sy2)}Lh=o}
  return Lh}
-function fold(Lh){var th=H/T,tw=W/T,E=new Float32Array(T*T),i,j,y,x;for(i=0;i<th;i++)for(j=0;j<tw;j++)for(y=0;y<T;y++)for(x=0;x<T;x++)E[y*T+x]+=Lh[(i*T+y)*W+j*T+x];
+function fold(Lh,Wt){if(Wt){var th2=H/T,tw2=W/T,E2=new Float32Array(T*T),S2=new Float32Array(T*T),i2,j2,y2,x2;for(i2=0;i2<th2;i2++)for(j2=0;j2<tw2;j2++)for(y2=0;y2<T;y2++)for(x2=0;x2<T;x2++){var q=(i2*T+y2)*W+j2*T+x2,w3=Wt[q];E2[y2*T+x2]+=w3*Lh[q];S2[y2*T+x2]+=w3}
+ for(i2=0;i2<T*T;i2++)E2[i2]=E2[i2]/(S2[i2]+1e-9);return E2}
+ var th=H/T,tw=W/T,E=new Float32Array(T*T),i,j,y,x;var th=H/T,tw=W/T,E=new Float32Array(T*T),i,j,y,x;for(i=0;i<th;i++)for(j=0;j<tw;j++)for(y=0;y<T;y++)for(x=0;x<T;x++)E[y*T+x]+=Lh[(i*T+y)*W+j*T+x];
  for(i=0;i<T*T;i++)E[i]/=th*tw;return E}
 // one frame -> phase-aligned folded tile
-function frameTile(rgba,w,h,corners,doRefine,chroma){var g=toGray(rgba,w,h,chroma),L=rectify(g,w,h,corners),Lh=highpass(L);if(doRefine!==false)Lh=refine(Lh,2);
- var E=fold(Lh),c=xcorr(E,scheme().cR),bi=0,bv=-1e30;for(var i=0;i<T*T;i++)if(c[i]>bv){bv=c[i];bi=i}
+var ROB=!(typeof process!=='undefined'&&process.env.ROB==='0');
+function weights(Lh,satR){var n=W*H,sq=new Float32Array(n),i;for(i=0;i<n;i++)sq[i]=Lh[i]*Lh[i];var v=boxBlur(sq,W,H,10),sm=boxBlur(satR,W,H,6),smp=[];
+ for(i=0;i<n;i+=37)smp.push(v[i]);smp.sort(function(a,b){return a-b});var med=smp[smp.length>>1]+1e-6,wt=new Float32Array(n);
+ for(i=0;i<n;i++){wt[i]=sm[i]>.02?0:1/(v[i]+.5*med)}return wt}
+function frameTile(rgba,w,h,corners,doRefine,chroma){var g=toGray(rgba,w,h,chroma),L=rectify(g,w,h,corners),Lh=highpass(L),satR=null;
+ if(ROB){var sg=new Float32Array(w*h);for(var q=0;q<w*h;q++)sg[q]=Math.max(rgba[q*4],rgba[q*4+1],rgba[q*4+2])>=250?1:0;satR=rectify(sg,w,h,corners)}
+ if(doRefine!==false)Lh=refine(Lh,2);
+ var wt=ROB?weights(Lh,satR):null;if(wt){for(var z=0;z<W*H;z++)if(wt[z]===0)Lh[z]=0}
+ var E=fold(Lh,wt),c=xcorr(E,scheme().cR),bi=0,bv=-1e30;for(var i=0;i<T*T;i++)if(c[i]>bv){bv=c[i];bi=i}
  var ky=(bi/T)|0,kx=bi%T,Es=new Float32Array(T*T);for(var y=0;y<T;y++)for(var x=0;x<T;x++)Es[y*T+x]=E[((y+ky)%T)*T+(x+kx)%T];return Es}
 function readTile(Es){var s=scheme(),allS=[],allC=[];
  for(var g=0;g<GMAX;g++){var c=xcorr(Es,s.cB[g]),vals=new Float32Array(GRID*GRID),mean=0,sd=0,a,b;

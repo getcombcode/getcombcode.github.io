@@ -53,13 +53,22 @@ function show(r,frames){var txt=r.ok?String.fromCharCode.apply(null,r.data.filte
 function addFrame(rgba,w,h,corners){var Es=S.frameTile(rgba,w,h,corners,true),r1=S.readTile(Es);
  if(!avg){avg=new Float32Array(Es.length);nfr=0}nfr=Math.min(nfr+1,MAXN);for(var i=0;i<avg.length;i++)avg[i]+=(Es[i]-avg[i])/nfr;
  var r2=S.readTile(avg);return r1.ok?{r:r1,n:1}:{r:r2,n:nfr}}
-function loop(){if(!stream||!vid.videoWidth){timer=setTimeout(loop,200);return}
- var vc=$('vc'),w=vid.videoWidth,h=vid.videoHeight;vc.width=w;vc.height=h;var x=vc.getContext('2d',{willReadFrequently:true});x.drawImage(vid,0,0,w,h);var g=guide(w,h),fr=x.getImageData(0,0,w,h),dq=null;try{dq=detect(fr.data,w,h)}catch(e){}
- if(dq){g.c=dq;x.strokeStyle='#2c2';x.lineWidth=Math.max(3,w/200);x.beginPath();x.moveTo(dq[0][0],dq[0][1]);for(var u=1;u<4;u++)x.lineTo(dq[u][0],dq[u][1]);x.closePath();x.stroke();$('lk').textContent='Locked onto the picture.'}else{x.strokeStyle='#fff';x.lineWidth=Math.max(3,w/200);x.strokeRect(g.x,g.y,g.w,g.h);$('lk').textContent='Looking for the picture. Use the white frame as a guide.'}
- if(busy)return;busy=true;setTimeout(function(){try{var o=addFrame(fr.data,w,h,g.c);show(o.r,o.n);if(o.r.ok){stopCam();return}}catch(e){$('st').textContent='Error: '+e.message}busy=false;timer=setTimeout(loop,50)},20)}
-function stopCam(){if(timer)clearTimeout(timer);timer=null;busy=false;if(stream){stream.getTracks().forEach(function(t){t.stop()});stream=null}$('cam').textContent='Start camera'}
+var tr={c:null,miss:99},lastFr=null,lastW=0,lastH=0,tm2=null,searchSince=0;
+function track(dq){if(dq){if(tr.c){var dx=0,dy=0,i;for(i=0;i<4;i++){dx+=dq[i][0]-tr.c[i][0];dy+=dq[i][1]-tr.c[i][1]}var jump=Math.hypot(dx/4,dy/4),dg=Math.hypot(dq[2][0]-dq[0][0],dq[2][1]-dq[0][1]);
+   if(jump>.15*dg)tr.c=dq;else tr.c=tr.c.map(function(p,i){return [p[0]+(dq[i][0]-p[0])*.5,p[1]+(dq[i][1]-p[1])*.5]})}else tr.c=dq;tr.miss=0}else tr.miss++;
+ return tr.miss===0?'locked':(tr.c&&tr.miss<=15)?'hold':'search'}
+function loop(){if(!stream){return}if(!vid.videoWidth){timer=setTimeout(loop,100);return}
+ var vc=$('vc'),w=vid.videoWidth,h=vid.videoHeight;vc.width=w;vc.height=h;var x=vc.getContext('2d',{willReadFrequently:true});x.drawImage(vid,0,0,w,h);var fr=x.getImageData(0,0,w,h),dq=null;try{dq=detect(fr.data,w,h)}catch(e){}
+ var st=track(dq),g=guide(w,h);lastFr=fr;lastW=w;lastH=h;x.lineWidth=Math.max(3,w/200);
+ if(st==='search'){if(!searchSince)searchSince=Date.now();x.strokeStyle='#fff';x.strokeRect(g.x,g.y,g.w,g.h);$('lk').textContent='Searching. Show the full-screen picture with its white frame, or fit the picture in the white box.'}
+ else{searchSince=0;var q=tr.c;x.strokeStyle=st==='locked'?'#2c2':'#e90';x.beginPath();x.moveTo(q[0][0],q[0][1]);for(var u=1;u<4;u++)x.lineTo(q[u][0],q[u][1]);x.closePath();x.stroke();$('lk').textContent=st==='locked'?'Locked onto the picture. Hold steady.':'Lock held (briefly lost the frame).'}
+ timer=setTimeout(loop,60)}
+function decodeLoop(){if(!stream)return;tm2=setTimeout(decodeLoop,120);if(busy||!lastFr)return;var st=tr.miss===0?1:(tr.c&&tr.miss<=15)?2:0,cor=null;
+ if(st)cor=tr.c;else if(searchSince&&Date.now()-searchSince>1500)cor=guide(lastW,lastH).c;if(!cor)return;busy=true;var fr=lastFr,w=lastW,h=lastH,c2=cor.map(function(p){return p.slice()});
+ setTimeout(function(){try{var o=addFrame(fr.data,w,h,c2);show(o.r,o.n);if(o.r.ok){stopCam();return}}catch(e){$('st').textContent='Error: '+e.message}busy=false},10)}
+function stopCam(){if(timer)clearTimeout(timer);if(tm2)clearTimeout(tm2);timer=null;tm2=null;busy=false;if(stream){stream.getTracks().forEach(function(t){t.stop()});stream=null}$('cam').textContent='Start camera'}
 $('cam').onclick=function(){if(stream){stopCam();return}avg=null;nfr=0;$('rs').textContent='';$('st').textContent='';
- navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}},audio:false}).then(function(s){stream=s;vid=document.createElement('video');vid.muted=true;vid.playsInline=true;vid.srcObject=s;vid.play();$('vc').hidden=false;$('cam').textContent='Stop camera';loop()})
+ navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}},audio:false}).then(function(s){stream=s;vid=document.createElement('video');vid.muted=true;vid.playsInline=true;vid.srcObject=s;vid.play();$('vc').hidden=false;$('cam').textContent='Stop camera';tr={c:null,miss:99};searchSince=0;lastFr=null;loop();decodeLoop()})
  .catch(function(){$('st').textContent='Camera not available. Allow camera access, or scan a photo from the gallery.'})};
 $('pf').onchange=function(){var f=this.files[0];if(!f)return;$('st').textContent='Reading photo...';$('rs').textContent='';avg=null;nfr=0;loadAny(f).then(function(im){var w=im.naturalWidth,h=im.naturalHeight,s=Math.min(1,1600/Math.max(w,h));w=Math.round(w*s);h=Math.round(h*s);var c=$('vc');c.hidden=false;c.width=w;c.height=h;var x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,w,h);var fr=x.getImageData(0,0,w,h),g=guide(w,h),dq=null;try{dq=detect(fr.data,w,h)}catch(e){}if(dq)g.c=dq;
   setTimeout(function(){try{var o=addFrame(fr.data,w,h,g.c);show(o.r,1);x.strokeStyle='#fff';x.lineWidth=Math.max(3,w/200);x.strokeRect(g.x,g.y,g.w,g.h)}catch(e){$('st').textContent='Error: '+e.message}},20)}).catch(function(e){$('st').textContent=e.message})};
