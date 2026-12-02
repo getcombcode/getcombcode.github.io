@@ -46,7 +46,22 @@ def ga4(tok):
     o = blank("ok"); o["series"] = s
     o["totals"] = {"Page views": sum(s["views"]), "Users (daily sum)": sum(s["users"]), "Sessions": sum(s["sessions"])}
     o["items"] = [{"title": x["dimensionValues"][0]["value"], "views": int(x["metricValues"][0]["value"])} for x in p.get("rows", [])]
-    o["extra"] = {"Top countries (users)": [[x["dimensionValues"][0]["value"], int(x["metricValues"][0]["value"])] for x in c.get("rows", [])]}
+    def brk(dim, metric, limit, order_dim=False):
+        body = {"dateRanges": rng, "dimensions": [{"name": dim}], "metrics": [{"name": metric}], "limit": limit}
+        if order_dim: body["orderBys"] = [{"dimension": {"dimensionName": dim}}]
+        else: body["orderBys"] = [{"metric": {"metricName": metric}, "desc": True}]
+        try:
+            rr = http(u, json.dumps(body).encode(), h)
+            return [[x["dimensionValues"][0]["value"], int(float(x["metricValues"][0]["value"]))] for x in rr.get("rows", [])]
+        except Exception: return []
+    ex = {"Top countries (users)": [[x["dimensionValues"][0]["value"], int(x["metricValues"][0]["value"])] for x in c.get("rows", [])]}
+    for t, d, m, n, od in (("Top cities (users)", "city", "activeUsers", 8, False),
+            ("Traffic source / medium (sessions)", "sessionSourceMedium", "sessions", 8, False),
+            ("Device (users)", "deviceCategory", "activeUsers", 5, False),
+            ("Page views by hour of day (property time zone)", "hour", "screenPageViews", 24, True)):
+        r2 = brk(d, m, n, od)
+        if r2: ex[t] = r2
+    o["extra"] = ex
     return o
 
 def youtube(tok):
