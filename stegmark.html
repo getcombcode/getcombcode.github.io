@@ -15,8 +15,8 @@ a.dl{display:block;text-align:center;padding:13px;border-radius:12px;background:
 <section id="mk">
 <label class="up" for="fi">Choose a picture</label><input type="file" id="fi" accept="image/*,.heic,.heif" hidden>
 <div class="cap" id="fn">JPEG, PNG or HEIC. It is cropped to 4:3.</div>
-<label for="cd">Code (up to 12 characters: letters, numbers, basic symbols)</label><input type="text" id="cd" maxlength="12" value="Avi7" autocomplete="off"><div class="cap" id="cc">4 characters: needs about strength 5.</div>
-<label for="am">Strength: <span id="av">5.0</span> (lower is harder to see and harder to read)</label><input type="range" id="am" min="2" max="14" step="0.5" value="5">
+<label for="cd">Code (up to 12 characters: letters, numbers, basic symbols)</label><input type="text" id="cd" maxlength="12" value="Avi7" autocomplete="off"><div class="cap" id="cc">4 characters: needs about strength 2.</div>
+<label for="am">Strength: <span id="av">2.0</span> (lower is harder to see and harder to read)</label><input type="range" id="am" min="0.5" max="8" step="0.25" value="2">
 <label style="font-weight:400"><input type="checkbox" id="fr" checked> Add the scan frame to the picture (recommended: lets the scanner lock on by itself)</label><button class="b" id="go" disabled>Make marked picture</button>
 <div id="mo" hidden><canvas id="mc"></canvas><button class="b g" id="fs">Show full screen for scanning</button><div class="cap" id="mr"></div><a class="dl" id="dl" download="marked.png">Download PNG</a><div class="cap">Full screen adds a white frame around the picture so the scanner can lock onto it by itself. Show this picture full size on a screen, then scan it from the Scan tab with another phone. Save as PNG; JPEG or chat apps may weaken the mark.</div></div>
 </section>
@@ -37,7 +37,7 @@ $('t1').onclick=function(){tab(true)};$('t2').onclick=function(){tab(false)};
 var src=null;
 function loadAny(f){return COMBHEIC.open(f).then(function(h){if(h)return h;return new Promise(function(res,rej){var u=URL.createObjectURL(f),im=new Image();im.onload=function(){URL.revokeObjectURL(u);res(im)};im.onerror=function(){URL.revokeObjectURL(u);rej(new Error('Could not read that file. Use a JPEG, PNG or HEIC photo.'))};im.src=u})})}
 $('fi').onchange=function(){var f=this.files[0];if(!f)return;$('fn').textContent='Loading...';loadAny(f).then(function(im){var nw=im.naturalWidth,nh=im.naturalHeight,cw=Math.min(nw,nh*4/3),ch=cw*3/4,sx=(nw-cw)/2,sy=(nh-ch)/2,BW=Math.max(W,Math.min(3072,Math.floor(cw/4)*4)),BH=BW*3/4,c=document.createElement('canvas');c.width=BW;c.height=BH;var x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(im,sx,sy,cw,ch,0,0,BW,BH);src=c;$('fn').textContent=nw+' x '+nh+' picture ready. Output '+BW+' x '+BH+'.';$('go').disabled=false}).catch(function(e){$('fn').textContent=e.message})};
-var touched=false,SUG={4:5,6:6,8:7,12:9};function kOf(n){return n<=4?4:n<=6?6:n<=8?8:12}
+var touched=false,SUG={4:2,6:2.5,8:3,12:4};function kOf(n){return n<=4?4:n<=6?6:n<=8?8:12}
 $('cd').oninput=function(){var n=this.value.length||1,k=kOf(n);$('cc').textContent=n+' character'+(n>1?'s':'')+' uses '+k+' slots: needs about strength '+SUG[k]+' to read reliably.';if(!touched){$('am').value=SUG[k];$('av').textContent=SUG[k].toFixed(1)}};
 $('am').oninput=function(){touched=true;var v=+this.value;$('av').textContent=v.toFixed(1);};
 var A=64,fcan=null;
