@@ -61,7 +61,7 @@ function extract(px,w,h){var total=w*h*3;if(total<(HDR+TRL)*8)throw new Error('I
  return new TextDecoder('utf-8',{fatal:true}).decode(data)}
 window.STEG={capacity:capacity,embed:embed,extract:extract,crc32:crc32};
 function load(file){return new Promise(function(res,rej){var u=URL.createObjectURL(file),im=new Image();
- im.onload=function(){URL.revokeObjectURL(u);res(im)};im.onerror=function(){URL.revokeObjectURL(u);rej(new Error('Could not read that image'))};im.src=u})}
+ im.onload=function(){URL.revokeObjectURL(u);res(im)};im.onerror=function(){URL.revokeObjectURL(u);rej(new Error('Could not read that image. Use a JPEG or PNG (browsers cannot open HEIC; save it as JPEG first).'))};im.src=u})}
 function toCanvas(im,flat){var c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;
  var x=c.getContext('2d',{willReadFrequently:true});if(flat){x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height)}x.drawImage(im,0,0);return c}
 var cover=null,url=null;
