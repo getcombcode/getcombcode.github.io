@@ -122,7 +122,16 @@ P = {
 }
 # daily snapshots -> day-by-day lines for TikTok / Instagram
 hp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "history.json")
-hist = json.load(open(hp)) if os.path.exists(hp) else {}
+INGEST = os.environ.get("STATS_INGEST_URL", "").rstrip("/")
+ITOK = os.environ.get("STATS_INGEST_TOKEN", "")
+def _ingest(method, key, body=None):
+    req = urllib.request.Request(INGEST + "/" + key, data=body, method=method, headers={"Authorization": "Bearer " + ITOK})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return r.read()
+if INGEST:
+    hist = json.loads(_ingest("GET", "history") or b"{}")
+else:
+    hist = json.load(open(hp)) if os.path.exists(hp) else {}
 for k in ("youtube", "tiktok", "instagram"):
     if P[k]["status"] != "ok": continue
     hist.setdefault(k, {})[today.isoformat()] = {n: sum(i[n] for i in P[k]["items"]) for n in ("views", "likes", "comments", "shares")}
@@ -137,4 +146,7 @@ json.dump(hist, open(hp, "w"))
 json.dump({"generated_at": dt.datetime.now().isoformat(timespec="seconds"), "platforms": P},
           open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data.json"), "w"), indent=1)
 open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data.js"), "w").write("window.DATA=" + open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data.json")).read() + ";")
+if INGEST:
+    _ingest("PUT", "history", json.dumps(hist).encode())
+    _ingest("PUT", "data", open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data.json"), "rb").read())
 print({k: v["status"] + " " + v["note"][:60] for k, v in P.items()})
