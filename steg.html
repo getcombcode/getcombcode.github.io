@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="brand/icon-32.png"><link rel="apple-touch-icon" href="brand/icon-180.png"><title>Comb Lab · Hide text in an image</title>
 <!-- Comb Code, Copyright (c) 2026 Avi Shor. Free to use, with or without credit. See LICENSE.md. No warranty. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' blob: data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' blob: data:">
 <style>
 *{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#111;background:#fff}
 main{max-width:640px;margin:0 auto;padding:24px 18px 60px}h1{font-size:26px;margin:8px 0 4px}p.s{color:#555;margin:0 0 20px}
@@ -20,7 +20,7 @@ a.dl{display:inline-block;margin-top:14px;padding:12px 18px;border-radius:10px;b
 <h1>Hide text in an image</h1><p class="s">Everything runs on your device. Nothing is uploaded. Output is a PNG, so the hidden text survives exactly.</p>
 <div class="tabs" role="tablist"><button role="tab" id="t1" aria-selected="true">Hide</button><button role="tab" id="t2" aria-selected="false">Reveal</button></div>
 <section id="enc">
-<label for="fi">Cover image</label><input type="file" id="fi" accept="image/*">
+<label for="fi">Cover image</label><input type="file" id="fi" accept="image/*,.heic,.heif">
 <div class="info" id="cap">Pick an image to see how much text fits.</div>
 <label for="tx">Secret text</label><textarea id="tx" placeholder="Type your message"></textarea>
 <div class="bar"><i id="bar"></i></div><div class="info" id="used"></div>
@@ -33,6 +33,7 @@ a.dl{display:inline-block;margin-top:14px;padding:12px 18px;border-radius:10px;b
 </section>
 <p class="info" style="margin-top:34px">Method: the lowest bit of each red, green and blue value holds one bit of the message, behind a small header and a checksum. The picture looks the same to the eye. This hides text, it does not encrypt it. Transparent pixels are made opaque. Build 0.1.0</p>
 </main>
+<script src="comb-heic.js"></script>
 <script>
 (function(){'use strict';
 var MAGIC=[0x53,0x54,0x47,0x31],HDR=8,TRL=4; // magic(4) + length(4) + data + crc32(4)
@@ -60,8 +61,8 @@ function extract(px,w,h){var total=w*h*3;if(total<(HDR+TRL)*8)throw new Error('I
  if(crc32(data)!==c)throw new Error('Checksum failed. The image was changed after hiding (resized or re-compressed).');
  return new TextDecoder('utf-8',{fatal:true}).decode(data)}
 window.STEG={capacity:capacity,embed:embed,extract:extract,crc32:crc32};
-function load(file){return new Promise(function(res,rej){var u=URL.createObjectURL(file),im=new Image();
- im.onload=function(){URL.revokeObjectURL(u);res(im)};im.onerror=function(){URL.revokeObjectURL(u);rej(new Error('Could not read that image. Use a JPEG or PNG (browsers cannot open HEIC; save it as JPEG first).'))};im.src=u})}
+function load(file){return (window.COMBHEIC?COMBHEIC.open(file):Promise.resolve(null)).then(function(h){if(h)return h;return new Promise(function(res,rej){var u=URL.createObjectURL(file),im=new Image();
+ im.onload=function(){URL.revokeObjectURL(u);res(im)};im.onerror=function(){URL.revokeObjectURL(u);rej(new Error('Could not read that image. Use a JPEG, PNG or HEIC photo.'))};im.src=u})})}
 function toCanvas(im,flat){var c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;
  var x=c.getContext('2d',{willReadFrequently:true});if(flat){x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height)}x.drawImage(im,0,0);return c}
 var cover=null,url=null;
