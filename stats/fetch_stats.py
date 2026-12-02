@@ -156,9 +156,6 @@ P = {
  "tiktok": run(tiktok, E("TIKTOK_ACCESS_TOKEN"), "Needs a TikTok developer app and login (Display API)."),
  "instagram": run(instagram, E("IG_ACCESS_TOKEN") and E("IG_USER_ID"), "Needs Instagram professional account linked to a Facebook app."),
 }
-if g_ok and P["youtube"]["status"] == "ok":
-    try: P["youtube"]["analytics"] = yt_analytics(tok)
-    except Exception as e: P["youtube"]["analytics"] = {"status": "error", "errors": [f"{type(e).__name__}: {e}"]}
 # daily snapshots -> day-by-day lines for TikTok / Instagram
 hp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "history.json")
 INGEST = os.environ.get("STATS_INGEST_URL", "").rstrip("/")
@@ -167,6 +164,18 @@ def _ingest(method, key, body=None):
     req = urllib.request.Request(INGEST + "/" + key, data=body, method=method, headers={"Authorization": "Bearer " + ITOK.strip(), "User-Agent": "combcode-stats/1.0"})
     with urllib.request.urlopen(req, timeout=30) as r:
         return r.read()
+# Deep analytics only on the half-hourly run or a manual run; otherwise carry the last result forward.
+FULL = E("GITHUB_EVENT_NAME") == "workflow_dispatch" or dt.datetime.utcnow().minute % 30 < 5
+if g_ok and P["youtube"]["status"] == "ok":
+    if FULL:
+        try: P["youtube"]["analytics"] = yt_analytics(tok)
+        except Exception as e: P["youtube"]["analytics"] = {"status": "error", "errors": [f"{type(e).__name__}: {e}"]}
+    else:
+        try:
+            prev = json.loads(_ingest("GET", "data") or b"{}") if os.environ.get("STATS_INGEST_URL") else {}
+            a = prev.get("platforms", {}).get("youtube", {}).get("analytics")
+            if a: P["youtube"]["analytics"] = a
+        except Exception: pass
 if INGEST:
     hist = json.loads(_ingest("GET", "history") or b"{}")
 else:
