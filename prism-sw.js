@@ -1,6 +1,6 @@
 /* Legacy migration entry: pre-rename installs registered prism-sw.js. Keep this file byte-equivalent to comb-sw.js so existing clients update in place (same prism-shell cache family, old caches cleaned on activate). Do not remove while old installs may exist. */
 // Comb Code offline cache. Same-origin GET only. Bump VERSION to refresh.
-const VERSION='prism-shell-167';
+const VERSION='prism-shell-168';
 const SHELL=[
   './','index.html','landing.html','use.html','comb.html','docs.html','print.html','progress.html','install.html','comb-secure.html','boarding.html',
   'scan.html','reader-lab.html','reader.html','simulator.html','steg.html','stegtest.html','offline.html','404.html',
