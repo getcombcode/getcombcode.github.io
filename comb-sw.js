@@ -1,6 +1,6 @@
 /* Comb Code, Copyright (c) 2026 Avi Shor. Free to use, with or without credit. See LICENSE.md. No warranty. */
 // Comb Code offline cache. Same-origin GET only. Bump VERSION to refresh.
-const VERSION='prism-shell-166';
+const VERSION='prism-shell-167';
 const SHELL=[
   './','index.html','landing.html','use.html','comb.html','docs.html','print.html','progress.html','install.html','comb-secure.html','boarding.html',
   'scan.html','reader-lab.html','reader.html','simulator.html','steg.html','stegtest.html','offline.html','404.html',
