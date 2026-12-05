@@ -58,14 +58,43 @@ object Comb {
         return (c xor 0xFFFFFFFF.toInt()).toLong() and 0xFFFFFFFFL
     }
 
-    fun crc4(bits: IntArray): Int {
+    fun maskBit(id: Int, k: Int): Int {
+        var x = k * 0x9E3779B1.toInt() + (id + 1) * 0x85EBCA6B.toInt()
+        x = x xor (x ushr 15)
+        x *= 0x2C1B3C6D
+        x = x xor (x ushr 12)
+        x *= 0x297A2D39
+        x = x xor (x ushr 15)
+        return x and 1
+    }
+
+    private fun bitParity(bits: IntArray, n: Int): Int {
         var r = 0
-        for (b in bits) {
-            val f = ((r shr 3) and 1) xor b
-            r = (r shl 1) and 15
-            if (f != 0) r = r xor 3
-        }
+        for (i in 0 until n) r = r xor (bits[i] and 1)
         return r
+    }
+
+    private fun pickMask(stream: List<Int>, mode: Int, cells: Int): Int {
+        val bp = if (mode != 0) 1 else 3
+        var best = 0
+        var bestScore = 1 shl 30
+        for (id in 0 until 8) {
+            val cnt = IntArray(9)
+            var pos = 0
+            for (c in 0 until cells) {
+                var v = 0
+                for (q in 0 until bp) {
+                    val bit = if (pos < stream.size) (stream[pos] xor maskBit(id, pos)) else 0
+                    pos++
+                    v = (v shl 1) or bit
+                }
+                cnt[v]++
+            }
+            var mx = 0
+            for (n in cnt) if (n > mx) mx = n
+            if (mx < bestScore) { best = id; bestScore = mx }
+        }
+        return best
     }
 
     fun PADK(o: Int): Int {
@@ -297,11 +326,11 @@ object Comb {
         for (k in n - 1 downTo 0) a.add((x shr k) and 1)
     }
 
-    fun headerBits(size: Int, ecc: Int, mode: Int, type: Int, L: Int): IntArray {
+    fun headerBits(size: Int, ecc: Int, mode: Int, type: Int, L: Int, mask: Int): IntArray {
         val b = ArrayList<Int>()
         pushBits(b, size, 3); pushBits(b, ecc, 2); pushBits(b, mode, 1)
-        pushBits(b, type, 1); pushBits(b, L, 13)
-        pushBits(b, crc4(b.toIntArray()), 4)
+        pushBits(b, type, 1); pushBits(b, L, 13); pushBits(b, mask, 3)
+        pushBits(b, bitParity(b.toIntArray(), 23), 1)
         return b.toIntArray()
     }
 
@@ -351,11 +380,13 @@ object Comb {
         val maxLen = blocks.maxOf { it.size }
         for (p in 0 until maxLen)
             for (b in blocks) if (p < b.size) pushBits(stream, b[p], 8)
-        val rand = Rng(0xBEEF)
         val l = layout(size)
+        val mask = pickMask(stream, mode, l.data.size)
+        for (k in stream.indices) stream[k] = stream[k] xor maskBit(mask, k)
+        val rand = Rng(0xBEEF)
         val symbols = IntArray(l.cells.size) { 8 }
         for (c in l.known) symbols[c.index] = knownSymbol(c, mode)
-        val hb = headerBits(size, ecc, mode, type, payload.size)
+        val hb = headerBits(size, ecc, mode, type, payload.size, mask)
         for (c in l.headers) symbols[c.index] = if (hb[c.header % 24] != 0) 0 else 8
         for (c in l.cells) if (c.role == "gap")
             symbols[c.index] = if (mode == 1) (if ((c.i + c.j) % 2 != 0) 0 else 8) else (c.j * 5 + c.i * 3) % 8
@@ -471,8 +502,8 @@ object Comb {
             return v
         }
         val size = rd(3); val ecc = rd(2); val mode = rd(1); val type = rd(1)
-        val L = rd(13); val hcrc = rd(4)
-        if (crc4(hb.copyOf(20)) != hcrc || size > 5 || size != l.size)
+        val L = rd(13); val hmask = rd(3); val hpar = rd(1)
+        if (bitParity(hb, 23) != hpar || size > 5 || size != l.size)
             throw IllegalStateException("header checksum failed")
         val cap = capacity(size, ecc, mode)
         if (L > cap.payload) throw IllegalStateException("invalid length")
@@ -482,7 +513,7 @@ object Comb {
         val bts = IntArray(cap.n)
         for (i in 0 until cap.n) {
             var v = 0
-            for (k in 0 until 8) v = (v shl 1) or stream[8 * i + k]
+            for (k in 0 until 8) v = (v shl 1) or (stream[8 * i + k] xor maskBit(hmask, 8 * i + k))
             bts[i] = v
         }
         val blocks = Array(cap.blocks.size) { IntArray(cap.blocks[it][0]) }
