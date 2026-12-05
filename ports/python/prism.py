@@ -339,14 +339,51 @@ def _push_bits(a, x, n):
         a.append((x >> k) & 1)
 
 
-def headerBits(size, ecc, mode, type_, L):
+def _mask_bit(mid, k):
+    x = (k * 0x9E3779B1 + (mid + 1) * 0x85EBCA6B) & 0xFFFFFFFF
+    x ^= x >> 15
+    x = (x * 0x2C1B3C6D) & 0xFFFFFFFF
+    x ^= x >> 12
+    x = (x * 0x297A2D39) & 0xFFFFFFFF
+    x ^= x >> 15
+    return x & 1
+
+
+def _parity(bits):
+    r = 0
+    for b in bits:
+        r ^= b
+    return r
+
+
+def _pick_mask(stream, mode, cells):
+    bp = 1 if mode else 3
+    best, best_score = 0, 1 << 60
+    for mid in range(8):
+        cnt = [0] * 9
+        pos = 0
+        for _ in range(cells):
+            v = 0
+            for _ in range(bp):
+                bit = (stream[pos] ^ _mask_bit(mid, pos)) if pos < len(stream) else 0
+                pos += 1
+                v = (v << 1) | bit
+            cnt[v] += 1
+        mx = max(cnt)
+        if mx < best_score:
+            best, best_score = mid, mx
+    return best
+
+
+def headerBits(size, ecc, mode, type_, L, mask=0):
     b = []
     _push_bits(b, size, 3)
     _push_bits(b, ecc, 2)
     _push_bits(b, mode, 1)
     _push_bits(b, type_, 1)
     _push_bits(b, L, 13)
-    _push_bits(b, crc4(b), 4)
+    _push_bits(b, mask, 3)
+    _push_bits(b, _parity(b), 1)
     return b
 
 
@@ -396,12 +433,14 @@ def encode(payload, size=-1, ecc=1, mode=0, type_=0, logo=0):
         for b in blocks:
             if p < len(b):
                 _push_bits(stream, b[p], 8)
-    rand = _rng(0xBEEF)
     l = layout(size)
+    mask = _pick_mask(stream, mode, len(l.data))
+    stream = [bit ^ _mask_bit(mask, k) for k, bit in enumerate(stream)]
+    rand = _rng(0xBEEF)
     symbols = [8] * len(l.cells)
     for c in l.known:
         symbols[c.index] = knownSymbol(c, mode)
-    hb = headerBits(size, ecc, mode, type_, len(payload))
+    hb = headerBits(size, ecc, mode, type_, len(payload), mask)
     for c in l.headers:
         symbols[c.index] = 0 if hb[c.header % 24] else 8
     for c in l.cells:
@@ -662,8 +701,9 @@ def _decode_symbols(symbols, l, order=None):
     mode = rd(1)
     type_ = rd(1)
     L = rd(13)
-    hcrc = rd(4)
-    if crc4(hb[:20]) != hcrc or size > 5 or size != l.size:
+    mask = rd(3)
+    par = rd(1)
+    if _parity(hb[:23]) != par or size > 5 or size != l.size:
         raise ValueError('header checksum failed')
     cap = capacity(size, ecc, mode)
     if L > cap.payload:
@@ -677,7 +717,7 @@ def _decode_symbols(symbols, l, order=None):
     for i in range(nbytes):
         v = 0
         for k in range(8):
-            v = (v << 1) | stream[8 * i + k]
+            v = (v << 1) | (stream[8 * i + k] ^ _mask_bit(mask, 8 * i + k))
         bts[i] = v
     blocks = [bytearray(b['n']) for b in cap.blocks]
     at = 0
