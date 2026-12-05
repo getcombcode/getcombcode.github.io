@@ -55,14 +55,45 @@ def prism_crc32(data)
   Zlib.crc32(data) & 0xFFFFFFFF
 end
 
-def crc4(bits)
+def mask_bit(id, k)
+  x = (mul32(k, 0x9E3779B1) + mul32(id + 1, 0x85EBCA6B)) & 0xFFFFFFFF
+  x ^= x >> 15
+  x = mul32(x, 0x2C1B3C6D)
+  x ^= x >> 12
+  x = mul32(x, 0x297A2D39)
+  x ^= x >> 15
+  x & 1
+end
+
+def bit_parity(bits)
   r = 0
-  bits.each do |b|
-    f = ((r >> 3) & 1) ^ b
-    r = (r << 1) & 15
-    r ^= 3 if f != 0
-  end
+  bits.each { |b| r ^= b & 1 }
   r
+end
+
+def pick_mask(stream, mode, cells)
+  bp = mode != 0 ? 1 : 3
+  best = 0
+  best_score = 1 << 30
+  8.times do |id|
+    cnt = Array.new(9, 0)
+    pos = 0
+    cells.times do
+      v = 0
+      bp.times do
+        bit = pos < stream.length ? (stream[pos] ^ mask_bit(id, pos)) : 0
+        pos += 1
+        v = (v << 1) | bit
+      end
+      cnt[v] += 1
+    end
+    mx = cnt.max
+    if mx < best_score
+      best = id
+      best_score = mx
+    end
+  end
+  best
 end
 
 def padk(o)
@@ -307,15 +338,15 @@ def push_bits(a, x, n)
   (n - 1).downto(0) { |k| a << ((x >> k) & 1) }
 end
 
-def header_bits(size, ecc, mode, typ, len)
+def header_bits(size, ecc, mode, typ, len, mask)
   b = []
   push_bits(b, size, 3)
   push_bits(b, ecc, 2)
   push_bits(b, mode, 1)
   push_bits(b, typ, 1)
   push_bits(b, len, 13)
-  c = crc4(b)
-  push_bits(b, c, 4)
+  push_bits(b, mask, 3)
+  push_bits(b, bit_parity(b), 1)
   b
 end
 
@@ -363,11 +394,13 @@ def prism_encode(payload, size_in, ecc, mode, typ, logo)
       push_bits(stream, b[p], 8) if p < b.length
     end
   end
-  rand = Rng.new(0xBEEF)
   l = make_layout(size)
+  mask = pick_mask(stream, mode, l[:data].length)
+  stream.each_with_index { |bit, k| stream[k] = bit ^ mask_bit(mask, k) }
+  rand = Rng.new(0xBEEF)
   symbols = Array.new(l[:cells].length, 8)
   l[:known].each { |ci| symbols[ci] = known_symbol(l[:cells][ci], mode) }
-  hb = header_bits(size, ecc, mode, typ, plen)
+  hb = header_bits(size, ecc, mode, typ, plen, mask)
   l[:headers].each do |ci|
     h = l[:cells][ci][:header]
     symbols[ci] = hb[h % 24] != 0 ? 0 : 8
@@ -617,8 +650,9 @@ def decode_symbols(symbols, l, order)
   mode = rd.call(1)
   typ = rd.call(1)
   len = rd.call(13)
-  hcrc = rd.call(4)
-  if crc4(hb[0, 20]) != hcrc || size > 5 || size != l[:size]
+  hmask = rd.call(3)
+  hpar = rd.call(1)
+  if bit_parity(hb[0, 23]) != hpar || size > 5 || size != l[:size]
     raise 'header checksum failed'
   end
   cap = capacity(size, ecc, mode)
@@ -632,7 +666,7 @@ def decode_symbols(symbols, l, order)
   bts = Array.new(nbytes, 0)
   nbytes.times do |i|
     v = 0
-    8.times { |k| v = (v << 1) | stream[8 * i + k] }
+    8.times { |k| v = (v << 1) | (stream[8 * i + k] ^ mask_bit(hmask, 8 * i + k)) }
     bts[i] = v
   end
   blocks = cap[:blocks].map { |b| Array.new(b[:n], 0) }
