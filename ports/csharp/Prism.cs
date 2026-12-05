@@ -27,7 +27,7 @@ namespace PrismCode
         public int Type, Size, Ecc, Mode;
     }
 
-    public static class Comb
+    public static class Prism
     {
         /* -------------------------------------------------------- constants */
         private static readonly double S3 = Math.Sqrt(3.0);
@@ -72,7 +72,7 @@ namespace PrismCode
         /* ------------------------------------------------------ GF(256) / RS */
         private static readonly byte[] GFExp = new byte[512];
         private static readonly byte[] GFLog = new byte[256];
-        static Comb()
+        static Prism()
         {
             int z = 1;
             for (int i = 0; i < 255; i++)
