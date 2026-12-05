@@ -190,16 +190,45 @@ namespace PrismCode
             }
             return c ^ 0xFFFFFFFFu;
         }
-        private static int Crc4(byte[] bits, int n)
+        private static int MaskBit(int id, uint k)
+        {
+            unchecked
+            {
+                uint x = k * 0x9E3779B1u + (uint)(id + 1) * 0x85EBCA6Bu;
+                x ^= x >> 15; x *= 0x2C1B3C6Du; x ^= x >> 12; x *= 0x297A2D39u; x ^= x >> 15;
+                return (int)(x & 1u);
+            }
+        }
+        private static int BitParity(byte[] bits, int n)
         {
             int r = 0;
-            for (int i = 0; i < n; i++)
-            {
-                int f = ((r >> 3) & 1) ^ bits[i];
-                r = (r << 1) & 15;
-                if (f != 0) r ^= 3;
-            }
+            for (int i = 0; i < n; i++) r ^= bits[i] & 1;
             return r;
+        }
+        private static int PickMask(List<byte> stream, int mode, int cells)
+        {
+            int bp = mode != 0 ? 1 : 3;
+            int best = 0, bestScore = 1 << 30;
+            for (int id = 0; id < 8; id++)
+            {
+                var cnt = new int[9];
+                int pos = 0;
+                for (int c = 0; c < cells; c++)
+                {
+                    int v = 0;
+                    for (int q = 0; q < bp; q++)
+                    {
+                        int bit = pos < stream.Count ? (stream[pos] ^ MaskBit(id, (uint)pos)) : 0;
+                        pos++;
+                        v = (v << 1) | bit;
+                    }
+                    cnt[v]++;
+                }
+                int mx = 0;
+                foreach (int n in cnt) mx = Math.Max(mx, n);
+                if (mx < bestScore) { best = id; bestScore = mx; }
+            }
+            return best;
         }
         private static void PushBits(List<byte> a, uint x, int n)
         {
@@ -300,7 +329,7 @@ namespace PrismCode
         public static int CapacityPayload(int size, int ecc, PrismMode mode) =>
             CapacityOf(size, ecc, (int)mode).Payload;
 
-        private static byte[] HeaderBits(int size, int ecc, int mode, int type, int len)
+        private static byte[] HeaderBits(int size, int ecc, int mode, int type, int len, int mask)
         {
             var b = new List<byte>();
             PushBits(b, (uint)size, 3);
@@ -308,7 +337,8 @@ namespace PrismCode
             PushBits(b, (uint)mode, 1);
             PushBits(b, (uint)type, 1);
             PushBits(b, (uint)len, 13);
-            PushBits(b, (uint)Crc4(b.ToArray(), 20), 4);
+            PushBits(b, (uint)mask, 3);
+            PushBits(b, (uint)BitParity(b.ToArray(), 23), 1);
             return b.ToArray();
         }
 
@@ -361,8 +391,11 @@ namespace PrismCode
                 foreach (var bl in blocks)
                     if (p < bl.Length) PushBits(stream, bl[p], 8);
 
+            int mask = PickMask(stream, mode, l.Data.Count);
+            for (int k = 0; k < stream.Count; k++) stream[k] = (byte)(stream[k] ^ MaskBit(mask, (uint)k));
+
             foreach (int idx in l.Known) code.Symbols[idx] = (byte)KnownSymbol(l.Cells[idx], mode);
-            var hb = HeaderBits(size, ecc, mode, type, bytes.Length);
+            var hb = HeaderBits(size, ecc, mode, type, bytes.Length, mask);
             foreach (int idx in l.Headers) code.Symbols[idx] = hb[l.Cells[idx].Header % 24] != 0 ? (byte)0 : (byte)8;
             foreach (var c in l.Cells)
                 if (c.Role == RoleGap)
@@ -498,8 +531,8 @@ namespace PrismCode
             int at = 0;
             int ReadBits(int n) { int v = 0; while (n-- > 0) v = (v << 1) | hb[at++]; return v; }
             int hsize = ReadBits(3), hecc = ReadBits(2), hmode = ReadBits(1), htype = ReadBits(1);
-            int hlen = ReadBits(13), hcrc = ReadBits(4);
-            if (Crc4(hb, 20) != hcrc || hsize > 5 || hsize != size)
+            int hlen = ReadBits(13), hmask = ReadBits(3), hpar = ReadBits(1);
+            if (BitParity(hb, 23) != hpar || hsize > 5 || hsize != size)
                 throw new PrismException("Header checksum did not pass");
             var cap = CapacityOf(hsize, hecc, hmode);
             if (hlen > cap.Payload) throw new PrismException("Invalid length");
@@ -528,7 +561,7 @@ namespace PrismCode
             for (int i = 0; i < cap.N; i++)
             {
                 int v = 0;
-                for (int k = 0; k < 8; k++) v = (v << 1) | stream[8 * i + k];
+                for (int k = 0; k < 8; k++) v = (v << 1) | (stream[8 * i + k] ^ MaskBit(hmask, (uint)(8 * i + k)));
                 bytes[i] = (byte)v;
             }
             var bb = new byte[cap.Blocks.Count][];
