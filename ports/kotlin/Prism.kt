@@ -15,7 +15,7 @@ import java.io.ByteArrayOutputStream
 import java.util.Arrays
 import kotlin.math.*
 
-object Comb {
+object Prism {
 
     val S3: Double = sqrt(3.0)
     val Q: Double = 3 * S3
