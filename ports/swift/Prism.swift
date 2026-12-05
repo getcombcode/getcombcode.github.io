@@ -42,14 +42,41 @@ public func crc32(_ data: [UInt8]) -> UInt32 {
     return c ^ 0xFFFFFFFF
 }
 
-public func crc4(_ bits: [Int]) -> Int {
+public func maskBit(_ id: Int, _ k: Int) -> Int {
+    var x = UInt32(truncatingIfNeeded: k) &* 0x9E3779B1 &+ (UInt32(id + 1) &* 0x85EBCA6B)
+    x ^= x >> 15
+    x = x &* 0x2C1B3C6D
+    x ^= x >> 12
+    x = x &* 0x297A2D39
+    x ^= x >> 15
+    return Int(x & 1)
+}
+
+func bitParity(_ bits: [Int]) -> Int {
     var r = 0
-    for b in bits {
-        let f = ((r >> 3) & 1) ^ b
-        r = (r << 1) & 15
-        if f != 0 { r ^= 3 }
-    }
+    for b in bits { r ^= b & 1 }
     return r
+}
+
+func pickMask(_ stream: [Int], _ mode: Int, _ cells: Int) -> Int {
+    let bp = mode != 0 ? 1 : 3
+    var best = 0, bestScore = 1 << 30
+    for id in 0..<8 {
+        var cnt = [Int](repeating: 0, count: 9)
+        var pos = 0
+        for _ in 0..<cells {
+            var v = 0
+            for _ in 0..<bp {
+                let bit = pos < stream.count ? (stream[pos] ^ maskBit(id, pos)) : 0
+                pos += 1
+                v = (v << 1) | bit
+            }
+            cnt[v] += 1
+        }
+        let mx = cnt.max() ?? 0
+        if mx < bestScore { best = id; bestScore = mx }
+    }
+    return best
 }
 
 public func PADK(_ o: Int) -> Int {
@@ -277,10 +304,10 @@ func pushBits(_ a: inout [Int], _ x: Int, _ n: Int) {
     for k in stride(from: n - 1, through: 0, by: -1) { a.append((x >> k) & 1) }
 }
 
-public func headerBits(_ size: Int, _ ecc: Int, _ mode: Int, _ type: Int, _ L: Int) -> [Int] {
+public func headerBits(_ size: Int, _ ecc: Int, _ mode: Int, _ type: Int, _ L: Int, _ mask: Int) -> [Int] {
     var b: [Int] = []
     pushBits(&b, size, 3); pushBits(&b, ecc, 2); pushBits(&b, mode, 1); pushBits(&b, type, 1); pushBits(&b, L, 13)
-    pushBits(&b, crc4(b), 4)
+    pushBits(&b, mask, 3); pushBits(&b, bitParity(b), 1)
     return b
 }
 
@@ -330,11 +357,13 @@ public func encode(_ payload: [UInt8], size: Int = -1, ecc: Int = 1, mode: Int =
     for p in 0..<maxLen {
         for b in blocks where p < b.count { pushBits(&stream, b[p], 8) }
     }
-    var rand = Rng(0xBEEF)
     let l = try layout(size)
+    let mask = pickMask(stream, mode, l.data.count)
+    for k in 0..<stream.count { stream[k] ^= maskBit(mask, k) }
+    var rand = Rng(0xBEEF)
     var symbols = [Int](repeating: 8, count: l.cells.count)
     for c in l.known { symbols[c.index] = knownSymbol(c, mode) }
-    let hb = headerBits(size, ecc, mode, type, payload.count)
+    let hb = headerBits(size, ecc, mode, type, payload.count, mask)
     for c in l.headers { symbols[c.index] = hb[c.header % 24] != 0 ? 0 : 8 }
     for c in l.cells where c.role == "gap" {
         symbols[c.index] = mode == 1 ? (((c.i + c.j) % 2 != 0) ? 0 : 8) : (c.j * 5 + c.i * 3) % 8
@@ -558,8 +587,8 @@ func decodeSymbols(_ symbols: [Int], _ l: LayoutT, _ order: [Cell]?) throws -> D
     }
     var at = 0
     func rd(_ n: Int) -> Int { var v = 0; for _ in 0..<n { v = (v << 1) | hb[at]; at += 1 }; return v }
-    let size = rd(3), ecc = rd(2), mode = rd(1), type = rd(1), L = rd(13), hcrc = rd(4)
-    if crc4(Array(hb[0..<20])) != hcrc || size > 5 || size != l.size { throw PrismError.decodeFailed("header checksum failed") }
+    let size = rd(3), ecc = rd(2), mode = rd(1), type = rd(1), L = rd(13), hmask = rd(3), hpar = rd(1)
+    if bitParity(Array(hb[0..<23])) != hpar || size > 5 || size != l.size { throw PrismError.decodeFailed("header checksum failed") }
     let cap = try capacity(size, ecc, mode)
     if L > cap.payload { throw PrismError.decodeFailed("invalid length") }
     let cells = order ?? l.data
@@ -569,7 +598,7 @@ func decodeSymbols(_ symbols: [Int], _ l: LayoutT, _ order: [Cell]?) throws -> D
     var bts = [Int](repeating: 0, count: cap.n)
     for i in 0..<cap.n {
         var v = 0
-        for k in 0..<8 { v = (v << 1) | stream[8 * i + k] }
+        for k in 0..<8 { v = (v << 1) | (stream[8 * i + k] ^ maskBit(hmask, 8 * i + k)) }
         bts[i] = v
     }
     var blocks = cap.blocks.map { [Int](repeating: 0, count: $0.n) }
