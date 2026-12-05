@@ -199,18 +199,6 @@ func crc32(data []byte) uint32 {
 	return ^e
 }
 
-func crc4(bits []int) int {
-	e := 0
-	for _, t := range bits {
-		a := (e >> 3 & 1) ^ t
-		e = e << 1 & 15
-		if a != 0 {
-			e ^= 3
-		}
-	}
-	return e
-}
-
 func PADK(o int) int {
 	x := int32(uint32(o+0x9E3779B9) * 0x85EBCA6B)
 	x ^= int32(uint32(x) >> 13)
