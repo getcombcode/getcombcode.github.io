@@ -161,15 +161,43 @@ static uint32_t prism_crc32(const uint8_t *bytes, size_t len) {
     }
     return c ^ 0xFFFFFFFFu;
 }
-/* 4-bit header checksum (poly x^4+x+1). */
-static int prism_crc4(const uint8_t *bits, int n) {
+/* Data mask: bit k of mask id, 32-bit unsigned arithmetic. */
+static int prism_mask_bit(int id, uint32_t k) {
+    uint32_t x = k * 0x9E3779B1u + (uint32_t)(id + 1) * 0x85EBCA6Bu;
+    x ^= x >> 15;
+    x *= 0x2C1B3C6Du;
+    x ^= x >> 12;
+    x *= 0x297A2D39u;
+    x ^= x >> 15;
+    return (int)(x & 1u);
+}
+/* Even parity of the first n bits. */
+static int bit_parity(const uint8_t *bits, int n) {
     int r = 0;
-    for (int i = 0; i < n; i++) {
-        int f = ((r >> 3) & 1) ^ bits[i];
-        r = (r << 1) & 15;
-        if (f) r ^= 3;
-    }
+    for (int i = 0; i < n; i++) r ^= bits[i] & 1;
     return r;
+}
+/* Pick the mask id whose layout has the most even colour histogram. */
+static int pick_mask(const uint8_t *stream, int sn, int mode, int cells) {
+    int bp = mode ? 1 : 3;
+    int best = 0, best_score = INT_MAX;
+    for (int id = 0; id < 8; id++) {
+        int cnt[9] = {0};
+        int pos = 0;
+        for (int c = 0; c < cells; c++) {
+            int v = 0;
+            for (int q = 0; q < bp; q++) {
+                int bit = pos < sn ? (stream[pos] ^ prism_mask_bit(id, (uint32_t)pos)) : 0;
+                pos++;
+                v = (v << 1) | bit;
+            }
+            cnt[v]++;
+        }
+        int mx = 0;
+        for (int i = 0; i < 9; i++) if (cnt[i] > mx) mx = cnt[i];
+        if (mx < best_score) { best = id; best_score = mx; }
+    }
+    return best;
 }
 static void push_bits(uint8_t *a, int *n, uint32_t x, int count) {
     for (int k = count - 1; k >= 0; k--) a[(*n)++] = (uint8_t)((x >> k) & 1);
@@ -279,14 +307,15 @@ int prism_capacity_payload(int size, int ecc, int mode) {
     return cap.payload;
 }
 
-static void header_bits(int size, int ecc, int mode, int type, int L, uint8_t *b /*24*/) {
+static void header_bits(int size, int ecc, int mode, int type, int L, int mask, uint8_t *b /*24*/) {
     int n = 0;
     push_bits(b, &n, (uint32_t)size, 3);
     push_bits(b, &n, (uint32_t)ecc, 2);
     push_bits(b, &n, (uint32_t)mode, 1);
     push_bits(b, &n, (uint32_t)type, 1);
     push_bits(b, &n, (uint32_t)L, 13);
-    push_bits(b, &n, (uint32_t)prism_crc4(b, 20), 4);
+    push_bits(b, &n, (uint32_t)mask, 3);
+    push_bits(b, &n, (uint32_t)bit_parity(b, 23), 1);
 }
 
 /* ------------------------------------------------------------------ encode */
@@ -349,13 +378,16 @@ static int prism_encode(const uint8_t *bytes, size_t len, int size, int ecc, int
     for (int b = 0; b < cap.nblocks; b++) free(blocks[b]);
     free(blocks);
 
+    int mask = pick_mask(stream, sn, mode, l->ndata);
+    for (int k = 0; k < sn; k++) stream[k] = (uint8_t)(stream[k] ^ prism_mask_bit(mask, (uint32_t)k));
+
     for (int k = 0; k < l->ncells; k++) code->symbols[k] = 8;
     for (int k = 0; k < l->nknown; k++) {
         Cell *c = &l->cells[l->known[k]];
         code->symbols[c->index] = (uint8_t)known_symbol(c, mode);
     }
     uint8_t hb[24];
-    header_bits(size, ecc, mode, type, (int)len, hb);
+    header_bits(size, ecc, mode, type, (int)len, mask, hb);
     for (int k = 0; k < l->nheaders; k++) {
         Cell *c = &l->cells[l->headers[k]];
         code->symbols[c->index] = hb[c->header % 24] ? 0 : 8;
@@ -623,13 +655,14 @@ static int decode_sized(const Image *img, int size, double r, Code *res,
         hb[b] = vote > 0 ? 1 : 0;
     }
     int at = 0;
-    int hsize = 0, hecc = 0, hmode = 0, htype = 0, hlen = 0, hcrc = 0;
+    int hsize = 0, hecc = 0, hmode = 0, htype = 0, hlen = 0, hmask = 0, hpar = 0;
     for (int k = 0; k < 3; k++) hsize = (hsize << 1) | hb[at++];
     for (int k = 0; k < 2; k++) hecc = (hecc << 1) | hb[at++];
     hmode = hb[at++]; htype = hb[at++];
     for (int k = 0; k < 13; k++) hlen = (hlen << 1) | hb[at++];
-    for (int k = 0; k < 4; k++) hcrc = (hcrc << 1) | hb[at++];
-    if (prism_crc4(hb, 20) != hcrc || hsize > 5 || hsize != size) {
+    for (int k = 0; k < 3; k++) hmask = (hmask << 1) | hb[at++];
+    hpar = hb[at++];
+    if (bit_parity(hb, 23) != hpar || hsize > 5 || hsize != size) {
         free(sym); layout_free(&l);
         return fail(err, errlen, "Header checksum did not pass");
     }
@@ -666,7 +699,8 @@ static int decode_sized(const Image *img, int size, double r, Code *res,
     uint8_t *bytes = malloc((size_t)cap.n);
     for (int i = 0; i < cap.n; i++) {
         int v = 0;
-        for (int k = 0; k < 8; k++) v = (v << 1) | stream[8 * i + k];
+        for (int k = 0; k < 8; k++)
+            v = (v << 1) | (stream[8 * i + k] ^ prism_mask_bit(hmask, (uint32_t)(8 * i + k)));
         bytes[i] = (uint8_t)v;
     }
     free(stream);
