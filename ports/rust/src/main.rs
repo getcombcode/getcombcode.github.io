@@ -66,14 +66,42 @@ pub fn crc32(data: &[u8]) -> u32 {
     c ^ 0xFFFFFFFF
 }
 
-fn crc4(bits: &[u8]) -> u8 {
+fn mask_bit(id: usize, k: usize) -> u8 {
+    let mut x = (k as u32).wrapping_mul(0x9E3779B1).wrapping_add((id as u32 + 1).wrapping_mul(0x85EBCA6B));
+    x ^= x >> 15;
+    x = x.wrapping_mul(0x2C1B3C6D);
+    x ^= x >> 12;
+    x = x.wrapping_mul(0x297A2D39);
+    x ^= x >> 15;
+    (x & 1) as u8
+}
+
+fn bit_parity(bits: &[u8]) -> u8 {
     let mut r = 0u8;
-    for &b in bits {
-        let f = ((r >> 3) & 1) ^ b;
-        r = (r << 1) & 15;
-        if f != 0 { r ^= 3; }
-    }
+    for &b in bits { r ^= b & 1; }
     r
+}
+
+fn pick_mask(stream: &[u8], mode: usize, cells: usize) -> usize {
+    let bp = if mode != 0 { 1 } else { 3 };
+    let mut best = 0usize;
+    let mut best_score = 1usize << 30;
+    for id in 0..8 {
+        let mut cnt = [0usize; 9];
+        let mut pos = 0usize;
+        for _ in 0..cells {
+            let mut v = 0usize;
+            for _ in 0..bp {
+                let bit = if pos < stream.len() { (stream[pos] ^ mask_bit(id, pos)) as usize } else { 0 };
+                pos += 1;
+                v = (v << 1) | bit;
+            }
+            cnt[v] += 1;
+        }
+        let mx = *cnt.iter().max().unwrap();
+        if mx < best_score { best = id; best_score = mx; }
+    }
+    best
 }
 
 fn padk(o: usize) -> u8 {
@@ -338,15 +366,15 @@ fn push_bits(a: &mut Vec<u8>, x: u32, n: usize) {
     }
 }
 
-fn header_bits(size: usize, ecc: usize, mode: usize, typ: usize, l: usize) -> Vec<u8> {
+fn header_bits(size: usize, ecc: usize, mode: usize, typ: usize, l: usize, mask: usize) -> Vec<u8> {
     let mut b = Vec::new();
     push_bits(&mut b, size as u32, 3);
     push_bits(&mut b, ecc as u32, 2);
     push_bits(&mut b, mode as u32, 1);
     push_bits(&mut b, typ as u32, 1);
     push_bits(&mut b, l as u32, 13);
-    let c = crc4(&b);
-    push_bits(&mut b, c as u32, 4);
+    push_bits(&mut b, mask as u32, 3);
+    push_bits(&mut b, bit_parity(&b) as u32, 1);
     b
 }
 
@@ -401,13 +429,15 @@ fn encode(payload: &[u8], size_in: i32, ecc: usize, mode: usize, typ: usize, log
             if p < b.len() { push_bits(&mut stream, b[p] as u32, 8); }
         }
     }
-    let mut rand = Rng::new(0xBEEF);
     let mut l = make_layout(size);
+    let mask = pick_mask(&stream, mode, l.data.len());
+    for k in 0..stream.len() { stream[k] ^= mask_bit(mask, k); }
+    let mut rand = Rng::new(0xBEEF);
     let mut symbols = vec![8i32; l.cells.len()];
     for &ci in &l.known {
         symbols[ci] = known_symbol(&l.cells[ci], mode);
     }
-    let hb = header_bits(size, ecc, mode, typ, payload.len());
+    let hb = header_bits(size, ecc, mode, typ, payload.len(), mask);
     for &ci in &l.headers {
         let h = l.cells[ci].header as usize;
         symbols[ci] = if hb[h % 24] != 0 { 0 } else { 8 };
@@ -680,8 +710,9 @@ fn decode_symbols(symbols: &[i32], l: &Layout, order: Option<&[usize]>) -> Resul
     let mode = rd(1);
     let typ = rd(1);
     let len = rd(13);
-    let hcrc = rd(4);
-    if crc4(&hb[..20]) as usize != hcrc || size > 5 || size != l.size {
+    let hmask = rd(3);
+    let hpar = rd(1);
+    if bit_parity(&hb[..23]) as usize != hpar || size > 5 || size != l.size {
         return Err("header checksum failed".into());
     }
     let cap = capacity(size, ecc, mode);
@@ -695,7 +726,7 @@ fn decode_symbols(symbols: &[i32], l: &Layout, order: Option<&[usize]>) -> Resul
     let mut bts = vec![0u8; nbytes];
     for i in 0..nbytes {
         let mut v = 0u8;
-        for k in 0..8 { v = (v << 1) | stream[8 * i + k]; }
+        for k in 0..8 { v = (v << 1) | (stream[8 * i + k] ^ mask_bit(hmask, 8 * i + k)); }
         bts[i] = v;
     }
     let mut blocks: Vec<Vec<u8>> = cap.blocks.iter().map(|b| vec![0u8; b.n]).collect();
