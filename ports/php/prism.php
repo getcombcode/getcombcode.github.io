@@ -66,14 +66,41 @@ function prism_crc32(string $data): int {
     return ($c ^ 0xFFFFFFFF) & 0xFFFFFFFF;
 }
 
-function crc4(array $bits): int {
+function mask_bit(int $id, int $k): int {
+    $x = (mul32($k, 0x9E3779B1) + mul32($id + 1, 0x85EBCA6B)) & 0xFFFFFFFF;
+    $x ^= $x >> 15;
+    $x = mul32($x, 0x2C1B3C6D);
+    $x ^= $x >> 12;
+    $x = mul32($x, 0x297A2D39);
+    $x ^= $x >> 15;
+    return $x & 1;
+}
+
+function bit_parity(array $bits): int {
     $r = 0;
-    foreach ($bits as $b) {
-        $f = (($r >> 3) & 1) ^ $b;
-        $r = ($r << 1) & 15;
-        if ($f) $r ^= 3;
-    }
+    foreach ($bits as $b) $r ^= $b & 1;
     return $r;
+}
+
+function pick_mask(array $stream, int $mode, int $cells): int {
+    $bp = $mode !== 0 ? 1 : 3;
+    $best = 0; $bestScore = PHP_INT_MAX;
+    for ($id = 0; $id < 8; $id++) {
+        $cnt = array_fill(0, 9, 0);
+        $pos = 0;
+        for ($c = 0; $c < $cells; $c++) {
+            $v = 0;
+            for ($q = 0; $q < $bp; $q++) {
+                $bit = $pos < count($stream) ? ($stream[$pos] ^ mask_bit($id, $pos)) : 0;
+                $pos++;
+                $v = ($v << 1) | $bit;
+            }
+            $cnt[$v]++;
+        }
+        $mx = max($cnt);
+        if ($mx < $bestScore) { $best = $id; $bestScore = $mx; }
+    }
+    return $best;
 }
 
 function padk(int $o): int {
@@ -300,15 +327,15 @@ function push_bits(array &$a, int $x, int $n): void {
     for ($k = $n - 1; $k >= 0; $k--) $a[] = ($x >> $k) & 1;
 }
 
-function header_bits(int $size, int $ecc, int $mode, int $typ, int $len): array {
+function header_bits(int $size, int $ecc, int $mode, int $typ, int $len, int $mask): array {
     $b = [];
     push_bits($b, $size, 3);
     push_bits($b, $ecc, 2);
     push_bits($b, $mode, 1);
     push_bits($b, $typ, 1);
     push_bits($b, $len, 13);
-    $c = crc4($b);
-    push_bits($b, $c, 4);
+    push_bits($b, $mask, 3);
+    push_bits($b, bit_parity($b), 1);
     return $b;
 }
 
@@ -356,11 +383,13 @@ function prism_encode(string $payload, int $sizeIn, int $ecc, int $mode, int $ty
             if ($p < count($b)) push_bits($stream, $b[$p], 8);
         }
     }
-    $rand = new Rng(0xBEEF);
     $l = make_layout($size);
+    $mask = pick_mask($stream, $mode, count($l['data']));
+    foreach ($stream as $k => $bit) $stream[$k] = $bit ^ mask_bit($mask, $k);
+    $rand = new Rng(0xBEEF);
     $symbols = array_fill(0, count($l['cells']), 8);
     foreach ($l['known'] as $ci) $symbols[$ci] = known_symbol($l['cells'][$ci], $mode);
-    $hb = header_bits($size, $ecc, $mode, $typ, $plen);
+    $hb = header_bits($size, $ecc, $mode, $typ, $plen, $mask);
     foreach ($l['headers'] as $ci) {
         $h = $l['cells'][$ci]['header'];
         $symbols[$ci] = $hb[$h % 24] ? 0 : 8;
@@ -585,8 +614,9 @@ function decode_symbols(array $symbols, array $l, ?array $order): array {
     $mode = $rd(1);
     $typ = $rd(1);
     $len = $rd(13);
-    $hcrc = $rd(4);
-    if (crc4(array_slice($hb, 0, 20)) !== $hcrc || $size > 5 || $size !== $l['size']) {
+    $hmask = $rd(3);
+    $hpar = $rd(1);
+    if (bit_parity(array_slice($hb, 0, 23)) !== $hpar || $size > 5 || $size !== $l['size']) {
         throw new Exception("header checksum failed");
     }
     $cap = capacity($size, $ecc, $mode);
@@ -600,7 +630,7 @@ function decode_symbols(array $symbols, array $l, ?array $order): array {
     $bts = array_fill(0, $nbytes, 0);
     for ($i = 0; $i < $nbytes; $i++) {
         $v = 0;
-        for ($k = 0; $k < 8; $k++) $v = ($v << 1) | $stream[8 * $i + $k];
+        for ($k = 0; $k < 8; $k++) $v = ($v << 1) | ($stream[8 * $i + $k] ^ mask_bit($hmask, 8 * $i + $k));
         $bts[$i] = $v;
     }
     $blocks = [];
