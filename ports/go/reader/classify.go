@@ -59,35 +59,12 @@ func headerCandidates(hb []float32, size, mode int) []Header {
 	}
 	sort.SliceStable(o, func(a, b int) bool { return absf(hb[o[a]]) < absf(hb[o[b]]) })
 	o = o[:12]
-	ibits := make([]int, 24)
-	for i, v := range r {
-		if v < 0 {
-			ibits[i] = 1
-		}
-	}
-	first20 := make([]int, 20)
-	copy(first20, ibits)
-	last4 := 0
-	for _, b := range ibits[20:] {
-		last4 = last4<<1 | b
-	}
-	g := crc4(first20) ^ last4
-
 	type hcand struct {
 		h    Header
 		cost float64
 	}
 	var a []hcand
 	l := func(oo []int) {
-		i := g
-		for _, A := range oo {
-			if (r[A] < 0) != (-r[A] < 0) {
-				i ^= cA[A]
-			}
-		}
-		if i != 0 {
-			return
-		}
 		ll := append([]float32(nil), r...)
 		I := 0.0
 		for _, e := range oo {

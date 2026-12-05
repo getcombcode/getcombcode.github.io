@@ -147,14 +147,41 @@ static uint32_t crc32prism(const uint8_t *bytes, size_t len) {
     }
     return c ^ 0xFFFFFFFFu;
 }
-static int crc4(const std::vector<uint8_t> &bits, int n) {
+static int maskBit(int id, uint32_t k) {
+    uint32_t x = k * 0x9E3779B1u + (uint32_t)(id + 1) * 0x85EBCA6Bu;
+    x ^= x >> 15;
+    x *= 0x2C1B3C6Du;
+    x ^= x >> 12;
+    x *= 0x297A2D39u;
+    x ^= x >> 15;
+    return (int)(x & 1u);
+}
+static int bitParity(const std::vector<uint8_t> &bits, int n) {
     int r = 0;
-    for (int i = 0; i < n; i++) {
-        int f = ((r >> 3) & 1) ^ bits[i];
-        r = (r << 1) & 15;
-        if (f) r ^= 3;
-    }
+    for (int i = 0; i < n; i++) r ^= bits[i] & 1;
     return r;
+}
+/* Pick the mask id whose layout has the most even colour histogram. */
+static int pickMask(const std::vector<uint8_t> &stream, int mode, size_t cells) {
+    int bp = mode ? 1 : 3;
+    int best = 0, bestScore = 1 << 30;
+    for (int id = 0; id < 8; id++) {
+        int cnt[9] = {0};
+        size_t pos = 0;
+        for (size_t c = 0; c < cells; c++) {
+            int v = 0;
+            for (int q = 0; q < bp; q++) {
+                int bit = pos < stream.size() ? (stream[pos] ^ maskBit(id, (uint32_t)pos)) : 0;
+                pos++;
+                v = (v << 1) | bit;
+            }
+            cnt[v]++;
+        }
+        int mx = 0;
+        for (int i = 0; i < 9; i++) mx = std::max(mx, cnt[i]);
+        if (mx < bestScore) { best = id; bestScore = mx; }
+    }
+    return best;
 }
 static void pushBits(std::vector<uint8_t> &a, uint32_t x, int n) {
     for (int k = n - 1; k >= 0; k--) a.push_back((uint8_t)((x >> k) & 1));
@@ -240,14 +267,15 @@ static Capacity capacityOf(int size, int ecc, int mode) {
 }
 int capacityPayload(int size, int ecc, int mode) { return capacityOf(size, ecc, mode).payload; }
 
-static std::vector<uint8_t> headerBits(int size, int ecc, int mode, int type, int L) {
+static std::vector<uint8_t> headerBits(int size, int ecc, int mode, int type, int L, int mask) {
     std::vector<uint8_t> b;
     pushBits(b, (uint32_t)size, 3);
     pushBits(b, (uint32_t)ecc, 2);
     pushBits(b, (uint32_t)mode, 1);
     pushBits(b, (uint32_t)type, 1);
     pushBits(b, (uint32_t)L, 13);
-    pushBits(b, (uint32_t)crc4(b, 20), 4);
+    pushBits(b, (uint32_t)mask, 3);
+    pushBits(b, (uint32_t)bitParity(b, 23), 1);
     return b;
 }
 
@@ -295,8 +323,11 @@ static Code encodeCode(const std::vector<uint8_t> &bytes, int size, int ecc, int
         for (size_t b = 0; b < blocks.size(); b++)
             if (p < (int)blocks[b].size()) pushBits(stream, blocks[b][p], 8);
 
+    int mask = pickMask(stream, mode, l.data.size());
+    for (size_t k = 0; k < stream.size(); k++) stream[k] = (uint8_t)(stream[k] ^ maskBit(mask, (uint32_t)k));
+
     for (int idx : l.known) code.symbols[idx] = (uint8_t)knownSymbol(l.cells[idx], mode);
-    auto hb = headerBits(size, ecc, mode, type, (int)bytes.size());
+    auto hb = headerBits(size, ecc, mode, type, (int)bytes.size(), mask);
     for (int idx : l.headers) code.symbols[idx] = hb[l.cells[idx].header % 24] ? 0 : 8;
     for (auto &c : l.cells)
         if (c.role == ROLE_GAP)
@@ -546,8 +577,8 @@ static DecodeResult decodeSized(const Image &img, int size, double r) {
     int at = 0;
     auto readBits = [&](int n) { int v = 0; while (n--) v = (v << 1) | hb[at++]; return v; };
     int hsize = readBits(3), hecc = readBits(2), hmode = readBits(1), htype = readBits(1);
-    int hlen = readBits(13), hcrc = readBits(4);
-    if (crc4(hb, 20) != hcrc || hsize > 5 || hsize != size)
+    int hlen = readBits(13), hmask = readBits(3), hpar = readBits(1);
+    if (bitParity(hb, 23) != hpar || hsize > 5 || hsize != size)
         throw Error("Header checksum did not pass");
     Capacity cap = capacityOf(hsize, hecc, hmode);
     if (hlen > cap.payload) throw Error("Invalid length");
@@ -572,7 +603,7 @@ static DecodeResult decodeSized(const Image &img, int size, double r) {
     std::vector<uint8_t> bytes(cap.n);
     for (int i = 0; i < cap.n; i++) {
         int v = 0;
-        for (int k = 0; k < 8; k++) v = (v << 1) | stream[8 * i + k];
+        for (int k = 0; k < 8; k++) v = (v << 1) | (stream[8 * i + k] ^ maskBit(hmask, (uint32_t)(8 * i + k)));
         bytes[i] = (uint8_t)v;
     }
     std::vector<std::vector<uint8_t>> bb(cap.blocks.size());

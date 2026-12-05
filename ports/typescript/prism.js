@@ -9,7 +9,7 @@
 // Format: pointy-top odd-row-offset hexagonal cells; 8-colour cyclic Gray
 // coding (3 bits/cell) or 1-bit black/white. Six grids from 21x24 to
 // 113x130 cells. Filled corner gap pattern, asymmetric ring, pilot cells,
-// triplicated CRC-4 header, seeded cell shuffle, GF(256)/0x11D
+// triplicated header (mask id and parity), seeded cell shuffle, GF(256)/0x11D
 // Reed-Solomon blocks, payload CRC-32.
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
@@ -324,15 +324,50 @@ function pushBits(a, x, n) {
     for (let k = n - 1; k >= 0; k--)
         a.push((x >> k) & 1);
 }
-function headerBits(size, ecc, mode, typ, len) {
+function maskBit(id, k) {
+  let x = (Math.imul(k >>> 0, 0x9e3779b1) + Math.imul(id + 1, 0x85ebca6b)) >>> 0;
+  x ^= x >>> 15;
+  x = Math.imul(x, 0x2c1b3c6d) >>> 0;
+  x ^= x >>> 12;
+  x = Math.imul(x, 0x297a2d39) >>> 0;
+  x ^= x >>> 15;
+  return x & 1;
+}
+function parity(bits) {
+  let r = 0;
+  for (const b of bits) r ^= b;
+  return r;
+}
+function pickMask(stream, mode, cells) {
+  const bp = mode ? 1 : 3;
+  let best = 0;
+  let bestScore = Infinity;
+  for (let id = 0; id < 8; id++) {
+    const cnt = new Array(9).fill(0);
+    let pos = 0;
+    for (let c = 0; c < cells; c++) {
+      let v = 0;
+      for (let q = 0; q < bp; q++) {
+        const bit = pos < stream.length ? stream[pos] ^ maskBit(id, pos) : 0;
+        pos++;
+        v = (v << 1) | bit;
+      }
+      cnt[v]++;
+    }
+    const mx = Math.max(...cnt);
+    if (mx < bestScore) { bestScore = mx; best = id; }
+  }
+  return best;
+}
+function headerBits(size, ecc, mode, typ, len, mask = 0) {
     const b = [];
     pushBits(b, size, 3);
     pushBits(b, ecc, 2);
     pushBits(b, mode, 1);
     pushBits(b, typ, 1);
     pushBits(b, len, 13);
-    const c = crc4(b);
-    pushBits(b, c, 4);
+    pushBits(b, mask, 3);
+    pushBits(b, parity(b), 1);
     return b;
 }
 function knownSymbol(c, mode) {
@@ -383,12 +418,14 @@ function encode(payload, sizeIn, ecc, mode, typ, logo) {
                 pushBits(stream, b[p], 8);
         }
     }
-    const rand = new Rng(0xbeef);
     const l = makeLayout(size);
+    const mask = pickMask(stream, mode, l.data.length);
+    for (let k = 0; k < stream.length; k++) stream[k] ^= maskBit(mask, k);
+    const rand = new Rng(0xbeef);
     const symbols = new Int32Array(l.cells.length).fill(8);
     for (const ci of l.known)
         symbols[ci] = knownSymbol(l.cells[ci], mode);
-    const hb = headerBits(size, ecc, mode, typ, payload.length);
+    const hb = headerBits(size, ecc, mode, typ, payload.length, mask);
     for (const ci of l.headers) {
         const h = l.cells[ci].header;
         symbols[ci] = hb[h % 24] ? 0 : 8;
@@ -660,8 +697,9 @@ function decodeSymbols(symbols, l, order) {
     const mode = rd(1);
     const typ = rd(1);
     const len = rd(13);
-    const hcrc = rd(4);
-    if (crc4(hb.slice(0, 20)) !== hcrc || size > 5 || size !== l.size) {
+    const mask = rd(3);
+    const par = rd(1);
+    if (parity(hb.slice(0, 23)) !== par || size > 5 || size !== l.size) {
         throw new Error("header checksum failed");
     }
     const cap = capacity(size, ecc, mode);
@@ -676,7 +714,7 @@ function decodeSymbols(symbols, l, order) {
     for (let i = 0; i < nbytes; i++) {
         let v = 0;
         for (let k = 0; k < 8; k++)
-            v = (v << 1) | stream[8 * i + k];
+            v = (v << 1) | (stream[8 * i + k] ^ maskBit(mask, 8 * i + k));
         bts[i] = v;
     }
     const blocks = cap.blocks.map((b) => new Uint8Array(b.n));

@@ -16,6 +16,7 @@ type Header struct {
 	Mode   int `json:"mode"`
 	Type   int `json:"type"`
 	Length int `json:"length"`
+	Mask   int `json:"mask"`
 }
 
 type stageErr struct {
@@ -195,6 +196,7 @@ func decodeStream(h Header, st []float32) (*DecodeResult, error) {
 var noLogo = false
 
 func dA0(h Header, st []float32) (*DecodeResult, error) {
+	st = unmaskStream(h, st)
 	t := padVote(h, st)
 	r, err := dA2(h, st, t)
 	if err == nil {
