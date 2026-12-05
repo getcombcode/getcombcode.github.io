@@ -62,14 +62,42 @@ public final class Comb {
         return (c ^ 0xFFFFFFFF) & 0xFFFFFFFFL;
     }
 
-    public static int crc4(int[] bits) {
+    public static int maskBit(int id, int k) {
+        int x = k * 0x9E3779B1 + (id + 1) * 0x85EBCA6B;
+        x ^= x >>> 15;
+        x *= 0x2C1B3C6D;
+        x ^= x >>> 12;
+        x *= 0x297A2D39;
+        x ^= x >>> 15;
+        return x & 1;
+    }
+
+    static int bitParity(int[] bits, int n) {
         int r = 0;
-        for (int b : bits) {
-            int f = ((r >> 3) & 1) ^ b;
-            r = (r << 1) & 15;
-            if (f != 0) r ^= 3;
-        }
+        for (int i = 0; i < n; i++) r ^= bits[i] & 1;
         return r;
+    }
+
+    static int pickMask(List<Integer> stream, int mode, int cells) {
+        int bp = mode != 0 ? 1 : 3;
+        int best = 0, bestScore = 1 << 30;
+        for (int id = 0; id < 8; id++) {
+            int[] cnt = new int[9];
+            int pos = 0;
+            for (int c = 0; c < cells; c++) {
+                int v = 0;
+                for (int q = 0; q < bp; q++) {
+                    int bit = pos < stream.size() ? (stream.get(pos) ^ maskBit(id, pos)) : 0;
+                    pos++;
+                    v = (v << 1) | bit;
+                }
+                cnt[v]++;
+            }
+            int mx = 0;
+            for (int n : cnt) mx = Math.max(mx, n);
+            if (mx < bestScore) { best = id; bestScore = mx; }
+        }
+        return best;
     }
 
     public static int PADK(int o) {
@@ -304,12 +332,12 @@ public final class Comb {
         for (int k = n - 1; k >= 0; k--) a.add((x >> k) & 1);
     }
 
-    public static int[] headerBits(int size, int ecc, int mode, int type, int L) {
+    public static int[] headerBits(int size, int ecc, int mode, int type, int L, int mask) {
         List<Integer> b = new ArrayList<>();
         pushBits(b, size, 3); pushBits(b, ecc, 2); pushBits(b, mode, 1);
-        pushBits(b, type, 1); pushBits(b, L, 13);
+        pushBits(b, type, 1); pushBits(b, L, 13); pushBits(b, mask, 3);
         int[] arr = b.stream().mapToInt(Integer::intValue).toArray();
-        pushBits(b, crc4(arr), 4);
+        pushBits(b, bitParity(arr, 23), 1);
         return b.stream().mapToInt(Integer::intValue).toArray();
     }
 
@@ -358,12 +386,14 @@ public final class Comb {
         int maxLen = Arrays.stream(blocks).mapToInt(x -> x.length).max().orElse(0);
         for (int p = 0; p < maxLen; p++)
             for (int[] b : blocks) if (p < b.length) pushBits(stream, b[p], 8);
-        Rng rand = new Rng(0xBEEF);
         Layout l = layout(size);
+        int mask = pickMask(stream, mode, l.data.length);
+        for (int k = 0; k < stream.size(); k++) stream.set(k, stream.get(k) ^ maskBit(mask, k));
+        Rng rand = new Rng(0xBEEF);
         int[] symbols = new int[l.cells.length];
         Arrays.fill(symbols, 8);
         for (Cell c : l.known) symbols[c.index] = knownSymbol(c, mode);
-        int[] hb = headerBits(size, ecc, mode, type, payload.length);
+        int[] hb = headerBits(size, ecc, mode, type, payload.length, mask);
         for (Cell c : l.headers) symbols[c.index] = hb[c.header % 24] != 0 ? 0 : 8;
         for (Cell c : l.cells) if (c.role.equals("gap"))
             symbols[c.index] = mode == 1 ? (((c.i + c.j) % 2 != 0) ? 0 : 8) : (c.j * 5 + c.i * 3) % 8;
@@ -480,8 +510,9 @@ public final class Comb {
         int ecc = 0; for (int k = 0; k < 2; k++) ecc = (ecc << 1) | hb[at++];
         int mode = hb[at++], type = hb[at++];
         int L = 0; for (int k = 0; k < 13; k++) L = (L << 1) | hb[at++];
-        int hcrc = 0; for (int k = 0; k < 4; k++) hcrc = (hcrc << 1) | hb[at++];
-        if (crc4(Arrays.copyOf(hb, 20)) != hcrc || size > 5 || size != l.size)
+        int hmask = 0; for (int k = 0; k < 3; k++) hmask = (hmask << 1) | hb[at++];
+        int hpar = hb[at++];
+        if (bitParity(hb, 23) != hpar || size > 5 || size != l.size)
             throw new IllegalStateException("header checksum failed");
         Capacity cap = capacity(size, ecc, mode);
         if (L > cap.payload) throw new IllegalStateException("invalid length");
@@ -491,7 +522,7 @@ public final class Comb {
         int[] bts = new int[cap.n];
         for (int i = 0; i < cap.n; i++) {
             int v = 0;
-            for (int k = 0; k < 8; k++) v = (v << 1) | stream.get(8 * i + k);
+            for (int k = 0; k < 8; k++) v = (v << 1) | (stream.get(8 * i + k) ^ maskBit(hmask, 8 * i + k));
             bts[i] = v;
         }
         int[][] blocks = new int[cap.blocks.length][];
