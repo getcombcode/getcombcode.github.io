@@ -16,7 +16,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-public final class Comb {
+public final class Prism {
 
     public static final double S3 = Math.sqrt(3), Q = 3 * S3;
     public static final int[][] SIZES = {{21,24},{29,33},{41,47},{57,66},{81,94},{113,130}};

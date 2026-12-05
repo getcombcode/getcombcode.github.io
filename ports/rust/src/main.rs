@@ -374,7 +374,8 @@ fn header_bits(size: usize, ecc: usize, mode: usize, typ: usize, l: usize, mask:
     push_bits(&mut b, typ as u32, 1);
     push_bits(&mut b, l as u32, 13);
     push_bits(&mut b, mask as u32, 3);
-    push_bits(&mut b, bit_parity(&b) as u32, 1);
+    let par = bit_parity(&b);
+    push_bits(&mut b, par as u32, 1);
     b
 }
 
