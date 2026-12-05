@@ -451,14 +451,67 @@ func pushBits(a *[]int, x, n int) {
 	}
 }
 
-func headerBits(size, ecc, mode, typ, L int) []int {
+func maskBit(id, k int) int {
+	x := uint32(k)*0x9E3779B1 + uint32(id+1)*0x85EBCA6B
+	x ^= x >> 15
+	x *= 0x2C1B3C6D
+	x ^= x >> 12
+	x *= 0x297A2D39
+	x ^= x >> 15
+	return int(x & 1)
+}
+
+func parity(bits []int) int {
+	r := 0
+	for _, b := range bits {
+		r ^= b
+	}
+	return r
+}
+
+func pickMask(stream []int, mode, cells int) int {
+	bp := 3
+	if mode != 0 {
+		bp = 1
+	}
+	best, bestScore := 0, 1<<30
+	for id := 0; id < 8; id++ {
+		var cnt [9]int
+		pos := 0
+		for c := 0; c < cells; c++ {
+			v := 0
+			for q := 0; q < bp; q++ {
+				bit := 0
+				if pos < len(stream) {
+					bit = stream[pos] ^ maskBit(id, pos)
+				}
+				pos++
+				v = v<<1 | bit
+			}
+			cnt[v]++
+		}
+		mx := 0
+		for _, n := range cnt {
+			if n > mx {
+				mx = n
+			}
+		}
+		if mx < bestScore {
+			best, bestScore = id, mx
+		}
+	}
+	return best
+}
+
+func headerBits(size, ecc, mode, typ, L, mask int) []int {
 	var b []int
 	pushBits(&b, size, 3)
 	pushBits(&b, ecc, 2)
 	pushBits(&b, mode, 1)
 	pushBits(&b, typ, 1)
 	pushBits(&b, L, 13)
-	pushBits(&b, crc4(b), 4)
+	pushBits(&b, mask, 3)
+	pushBits(&b, parity(b), 1)
 	return b
 }
 
@@ -543,8 +596,12 @@ func encode(payload []byte, size, ecc, mode, typ, logo int) (*Code, error) {
 			}
 		}
 	}
-	rnd := newRng(0xBEEF)
 	l, _ := getLayout(size)
+	mask := pickMask(stream, mode, len(l.data))
+	for k := range stream {
+		stream[k] ^= maskBit(mask, k)
+	}
+	rnd := newRng(0xBEEF)
 	symbols := make([]int, len(l.cells))
 	for i := range symbols {
 		symbols[i] = 8
@@ -552,7 +609,7 @@ func encode(payload []byte, size, ecc, mode, typ, logo int) (*Code, error) {
 	for _, c := range l.known {
 		symbols[c.index] = knownSymbol(c, mode)
 	}
-	hb := headerBits(size, ecc, mode, typ, len(payload))
+	hb := headerBits(size, ecc, mode, typ, len(payload), mask)
 	for _, c := range l.headers {
 		if hb[c.header%24] != 0 {
 			symbols[c.index] = 0
@@ -673,8 +730,9 @@ func decodeSymbols(symbols []int, l *Layout, order []*cell) ([]byte, Header, err
 	mode := rd(1)
 	typ := rd(1)
 	L := rd(13)
-	hcrc := rd(4)
-	if crc4(hb[:20]) != hcrc || size > 5 || size != l.size {
+	mask := rd(3)
+	par := rd(1)
+	if parity(hb[:23]) != par || size > 5 || size != l.size {
 		return nil, hdr, errors.New("header checksum failed")
 	}
 	cap_, err := capacity(size, ecc, mode)
@@ -697,7 +755,7 @@ func decodeSymbols(symbols []int, l *Layout, order []*cell) ([]byte, Header, err
 	for i := 0; i < nbytes; i++ {
 		v := 0
 		for k := 0; k < 8; k++ {
-			v = (v << 1) | stream[8*i+k]
+			v = (v << 1) | (stream[8*i+k] ^ maskBit(mask, 8*i+k))
 		}
 		bts[i] = v
 	}
