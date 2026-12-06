@@ -18,8 +18,8 @@ var css='#ccInv{position:fixed;right:20px;bottom:20px;z-index:60;width:340px;max
 +'@media(prefers-reduced-motion:reduce){#ccInv{transition:none}}';
 function show(){
 var st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
-var d=document.createElement('div');d.id='ccInv';d.setAttribute('role','dialog');d.setAttribute('aria-label','Android testers wanted');
-d.innerHTML='<h2>Android testers wanted</h2><p>The Comb Code Android app is in early testing. Make a code here on the site, then scan it with the app and tell us how it goes.</p><div class="row"><a class="go" href="'+OPT+'" target="_blank" rel="noopener">Join the test</a><a class="mk" href="use.html">Make a code</a></div><p class="sm">Not added yet? Email your Google account address to <a href="mailto:combcode.app@gmail.com?subject=Comb%20Code%20Android%20tester">combcode.app@gmail.com</a> and we will add you.</p><button type="button" aria-label="Close">\u00d7</button>';
+var d=document.createElement('div');d.id='ccInv';d.setAttribute('role','dialog');d.setAttribute('aria-label','Beta test the Comb Code app');
+d.innerHTML='<h2>Beta test the Comb Code app</h2><p>The Android app is in early testing. Make a code here on the site, then scan it with the app and tell us how it goes.</p><div class="row"><a class="go" href="'+OPT+'" target="_blank" rel="noopener">Join the beta</a><a class="mk" href="use.html">Make a code</a></div><p class="sm">Not added yet? Email your Google account address to <a href="mailto:combcode.app@gmail.com?subject=Comb%20Code%20Android%20tester">combcode.app@gmail.com</a> and we will add you.</p><button type="button" aria-label="Close">\u00d7</button>';
 document.documentElement.appendChild(d);
 requestAnimationFrame(function(){requestAnimationFrame(function(){d.classList.add('on')})});
 function close(){try{localStorage.setItem(KEY,'1')}catch(_){}d.classList.remove('on');setTimeout(function(){d.remove()},400)}
