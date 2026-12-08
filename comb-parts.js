@@ -5,7 +5,7 @@
    Uses only the page's own Prism.encode, Prism.render, Prism.crc32 and UI.readFile. Nothing leaves the device. */
 (()=>{
 'use strict';
-const HAVE=typeof Comb!=='undefined'&&typeof UI!=='undefined';
+const HAVE=typeof Prism!=='undefined'&&typeof UI!=='undefined';
 const MAGIC=[0x50,0x50,0x54,0x31],TE=new TextEncoder(),TD=new TextDecoder();
 let T=null;const crc=b=>{if(!T){T=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;T[n]=c>>>0;}}let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=T[(c^b[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0;};
 const SIZES={ '2':'Easy to scan · 41 × 47 cells','3':'Balanced · 57 × 66 cells','4':'Dense · 81 × 94 cells','5':'Densest · 113 × 130 cells'};

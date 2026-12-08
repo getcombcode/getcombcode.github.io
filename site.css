@@ -95,3 +95,6 @@ input[type=range]:focus-visible::-moz-range-thumb{box-shadow:0 0 0 4px color-mix
 
 /* Narrow-screen safety: long unbreakable strings (URLs, IDs) wrap instead of overflowing */
 body{overflow-wrap:break-word}
+
+@media(max-width:520px){.sl .bt{display:none}}
+.sl .bt{margin-left:.3em}

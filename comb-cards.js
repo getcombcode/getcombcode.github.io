@@ -313,5 +313,5 @@ function boot(){
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
 
-window.PrismCards={detect,wifiPayload,vcardPayload,ticketPayload,parseWifi,parseVcard,parseTicket};
+window.PrismCards={render:renderCard,detect,wifiPayload,vcardPayload,ticketPayload,parseWifi,parseVcard,parseTicket};
 })();

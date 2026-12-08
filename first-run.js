@@ -34,7 +34,11 @@ if(navigator.share){$('frShare').hidden=false;$('frShare').onclick=function(){na
 var out=$('frOut'),res=$('result'),waiting=false;
 $('frRead').onclick=function(){if(!$('readPreview'))return;waiting=true;out.className='frNote';out.textContent='Reading…';$('readPreview').click();setTimeout(function(){if(waiting){waiting=false;out.textContent='That took too long. Open the Scan tab to see why.'}},15000)};
 new MutationObserver(function(){if(!waiting)return;var t=res.textContent||'';if(!t||/^(No code read yet|Reading)/i.test(t))return;waiting=false;
- out.className='frOut frOk';out.textContent='Read back: '+t;
+ out.className='frOut frOk';
+ var cd=null;try{cd=window.PrismCards&&PrismCards.detect(t)}catch(e){}
+ var old=document.getElementById('frCard');if(old)old.remove();
+ if(cd&&PrismCards.render){out.textContent='Read back: '+({wifi:'a Wi-Fi network',vcard:'a contact card',ticket:'a ticket'}[cd.type]||'your code')+'.';var cw=document.createElement('div');cw.id='frCard';cw.appendChild(PrismCards.render(cd));p.appendChild(cw)}
+ else out.textContent='Read back: '+t;
  var b=document.getElementById('tab-generate');if(b)b.click();window.scrollTo({top:0,behavior:'smooth'})}).observe(res,{childList:true,characterData:true,subtree:true});
 /* #scan and #make deep links open the matching tab (works with Comb's own tab buttons) */
 function route(){var h=location.hash.slice(1),b={scan:'tab-scan',make:'tab-generate'}[h];if(b&&$(b))$(b).click()}
