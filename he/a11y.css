@@ -1,0 +1,68 @@
+/* Comb Code accessibility layer. Additive only: no layout rules except tap-target minimums. */
+:where(a,button,input,select,textarea,summary,[tabindex]):focus-visible{outline:none;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:2px}
+:where(button,input,select,textarea,summary):focus-visible{text-decoration:none;filter:brightness(.93)}
+.sitebar .sl a{min-height:44px}
+.sitefoot a,footer a{display:inline-flex;align-items:center;min-height:44px;padding:0 4px}
+.sidenav a,.toc a,aside a{min-height:44px;display:flex;align-items:center}
+input[type=checkbox],input[type=radio]{min-width:24px;min-height:24px}
+label:has(input[type=checkbox]),label:has(input[type=radio]){min-height:44px}
+summary{min-height:44px;display:flex;align-items:center}
+.flow i{color:#6b6466}
+.cut{color:#555!important}
+.skip{position:absolute;left:-9999px;top:8px;background:#1b1b1b;color:#fff;padding:12px 16px;border-radius:8px;z-index:100}.skip:focus{left:8px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+@media print{.skip{display:none}}
+.sitebar .brand{min-width:44px;min-height:44px;justify-content:center}
+.sitebar .sl a{min-width:44px;justify-content:center}
+td a,th a{display:inline-flex;align-items:center;min-height:44px}
+
+/* Fluid interactions, no tap boxes */
+a,button,[role="button"],summary,input,select,textarea,label{-webkit-tap-highlight-color:transparent}
+a,button,[role="button"],summary,select,label{transition:color .18s ease,background-color .18s ease,border-color .18s ease,opacity .18s ease,filter .18s ease,box-shadow .18s ease,transform .12s ease}
+button:active,[role="button"]:active,a:active{filter:brightness(.94)}
+[role="tabpanel"]:not([hidden]){animation:pcfade .22s ease both}
+details>:not(summary){animation:pcfade .22s ease both}
+@keyframes pcfade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+
+/* Standing rule: no tap/focus boxes anywhere; keyboard focus keeps a subtle cue */
+*:focus-visible{outline:none!important}
+a:focus-visible{text-decoration:underline!important;text-underline-offset:3px;text-decoration-thickness:2px}
+a:focus-visible{opacity:.6}
+button:focus-visible,[role="button"]:focus-visible,summary:focus-visible,label:focus-visible{filter:brightness(.93)}
+input:focus-visible,select:focus-visible,textarea:focus-visible{filter:brightness(.96)}
+
+/* Pointer cursor on every interactive control */
+button,[role="button"],select{cursor:pointer}
+input[type=checkbox],input[type=radio]{cursor:pointer}
+label:has(input[type=checkbox]),label:has(input[type=radio]){cursor:pointer}
+/* Subtle link hover cue, same language as keyboard focus */
+a:hover{text-decoration-thickness:2px;text-underline-offset:3px}
+
+/* Tiny phones (<=380px): nav links size to their text so labels never overlap */
+@media(max-width:380px){.sitebar .sl a{min-width:0}}
+@media(max-width:340px){.sitebar .sl a{padding-left:3px;padding-right:3px;font-size:11.5px}}
+
+
+/* Hover/focus polish: pointer devices only (no sticky hover on touch), shared easing with the motion layer. */
+@media (hover:hover) and (pointer:fine){
+.sitebar .sl a{transition:background-color .18s cubic-bezier(.2,.8,.2,1),transform .14s cubic-bezier(.2,.8,.2,1)}
+.sitebar .sl a:hover{transform:translateY(-1px)}
+.sitebar .brand img{transition:transform .18s cubic-bezier(.34,1.4,.64,1),filter .18s cubic-bezier(.2,.8,.2,1)}
+.sitebar .brand:hover img{transform:scale(1.05);filter:brightness(1.06)}
+.sitebar .scanpill{transition:background-color .18s cubic-bezier(.2,.8,.2,1),box-shadow .18s cubic-bezier(.2,.8,.2,1),transform .14s cubic-bezier(.2,.8,.2,1)}
+.sitebar .scanpill:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(46,91,255,.35)}
+.btn{transition:filter .18s cubic-bezier(.2,.8,.2,1),transform .14s cubic-bezier(.2,.8,.2,1),box-shadow .18s cubic-bezier(.2,.8,.2,1)}
+.btn:hover{transform:translateY(-1px);box-shadow:0 6px 16px rgba(0,0,0,.14)}
+.tabs button{transition:background-color .18s cubic-bezier(.2,.8,.2,1),color .18s cubic-bezier(.2,.8,.2,1),transform .14s cubic-bezier(.2,.8,.2,1)}
+.tabs button:hover{transform:translateY(-1px)}
+tbody tr{transition:background-color .15s cubic-bezier(.2,.8,.2,1)}
+tbody tr:hover{background:rgba(46,91,255,.05)}
+}
+@media (prefers-reduced-motion:reduce){
+.sitebar .sl a,.sitebar .brand img,.scanpill,.btn,.tabs button,tbody tr{transition:none!important}
+}
+
+/* Tap targets: footer, credit and docs-nav links reach 44px without shifting layout (padding in, negative margin out). */
+footer a, .pcredit a, .sitefoot a{padding-top:13px;padding-bottom:13px;margin-top:-13px;margin-bottom:-13px}
+.toc a{display:inline-flex;align-items:center;min-height:44px;box-sizing:border-box}

@@ -1,0 +1,116 @@
+<!doctype html><html lang="he" dir="rtl"><head><style id="cc-locale-cover">html{visibility:hidden!important}</style><noscript><meta http-equiv="refresh" content="0;url=/stegtest.html"></noscript><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://combcode-locale.avishorwork.workers.dev; default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' blob: data:"><link rel="icon" href="/brand/icon-32.png"><link rel="apple-touch-icon" href="/brand/icon-180.png"><title>מעבדת Comb · בדיקת נראות הסימון</title>
+<!-- Comb Code, Copyright (c) 2026 Avi Shor. Free to use, with or without credit. See LICENSE.md. No warranty. -->
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#111;background:#fff}
+main{max-width:760px;margin:0 auto;padding:20px 14px 60px}h1{font-size:24px;margin:6px 0 4px}p.s{color:#555;margin:0 0 14px;font-size:15px}
+.tabs{display:flex;gap:6px;margin:12px 0}.tabs button{flex:1;padding:10px;border:1px solid #ddd;background:#f6f6f8;border-radius:10px;font:inherit;cursor:pointer}
+.tabs button[aria-selected=true]{background:#111;color:#fff;border-color:#111}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}.row.one{grid-template-columns:1fr}
+label{display:block;font-weight:600;font-size:14px;margin-bottom:4px}select,input[type=file]{width:100%;padding:9px;border:1px solid #ccc;border-radius:10px;font:inherit;background:#fff}
+input[type=range]{width:100%}
+canvas{width:100%;height:auto;display:block;border-radius:6px;background:#eee;image-rendering:auto}
+.cap{font-size:13px;color:#555;margin:2px 0 10px}
+button.b{padding:11px 14px;border:0;border-radius:10px;background:#2b5cff;color:#fff;font:inherit;font-weight:600;cursor:pointer}button.g{background:#111}
+button.b:disabled{background:#b9c5f5}
+label.up{display:block;text-align:center;padding:14px;border-radius:12px;background:#2b5cff;color:#fff;font-weight:700;font-size:17px;cursor:pointer;margin:6px 0 6px}
+.note{font-size:13px;color:#555;margin-top:18px}.res{font-weight:600;margin:10px 0;min-height:24px}.ok{color:#17692f}.no{color:#b3261e}
+[hidden]{display:none!important}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+</style><link rel="stylesheet" href="/he.css"><script src="/locale-client.js"></script></head><body><main>
+<h1>בדיקת נראות הסימון</h1>
+<p class="s">האם רואים את הדפוס המוסתר? הדפוס נוסף לתמונה בעוצמה שתבחרו. דבר לא יוצא מהמכשיר.</p>
+<label for="own" class="up">העלאת תמונה משלכם</label><input type="file" id="own" accept="image/*,.heic,.heif" hidden>
+<div class="cap" id="oe">בחרו JPEG,‏ PNG או HEIC מהגלריה. התמונה נשארת במכשיר ומשמשת לבדיקה למטה.</div>
+<div class="row">
+<div><label for="cv">או השתמשו בתמונה לדוגמה</label><select id="cv"><option value="sky">שמיים אחידים (מקרה קשה)</option><option value="grad">מעבר צבע חלק (מקרה קשה)</option><option value="face">דיוקן וגוני עור</option><option value="busy">מרקם צפוף</option><option value="own" hidden>התמונה שהעליתם</option></select></div>
+<div><label for="md">שיטה</label><select id="md"><option value="lm">מרקם בהירות עם מסכה לפי רמת הפירוט</option><option value="cm">מרקם צבע בלבד עם מסכה לפי רמת הפירוט</option><option value="lu">מרקם בהירות ללא מסכה (להשוואה)</option></select></div>
+</div>
+
+<label for="amp">עוצמה: <span id="av">2.0</span> דרגות (מתוך 255)</label><input type="range" id="amp" min="0.5" max="8" step="0.5" value="2">
+<div class="tabs"><button id="t1" aria-selected="true">השוואה</button><button id="t2" aria-selected="false">בדיקה עיוורת</button></div>
+<section id="cmp">
+<div class="cap" id="en"></div><div class="cap">מקור</div><canvas id="c0"></canvas>
+<div class="cap" style="margin-top:12px">עם הדפוס המוסתר</div><canvas id="c1"></canvas>
+<div class="row" style="margin-top:12px"><button class="b g" id="hold">לחיצה ממושכת מציגה את המקור בתמונה התחתונה</button><button class="b g" id="dif">הצגת הדפוס (הפרש מוגבר פי 20)</button></div>
+<canvas id="c2" hidden></canvas>
+</section>
+<section id="bld" hidden>
+<p class="s" id="bsrc"></p><p class="s">שתי תמונות, ורק אחת מכילה את הדפוס. לחצו על התמונה שבה לדעתכם הוא נמצא. בצעו כ־20 סבבים באותה עוצמה. תוצאה קרובה למחצית מעידה שלא הצלחתם להבדיל. נסו להחזיק את הטלפון במרחק קריאה רגיל עם בהירות גבוהה.</p>
+<canvas id="ba"></canvas><div class="cap">תמונה 1</div><canvas id="bb"></canvas><div class="cap">תמונה 2</div>
+<div class="pick"><button class="b" id="p1">הדפוס בתמונה 1</button><button class="b" id="p2">הדפוס בתמונה 2</button></div>
+<div class="res" id="rs"></div><button class="b g" id="nx" hidden>לסבב הבא</button><button class="b g" id="rst" style="margin-left:6px">איפוס התוצאה</button>
+<div class="cap" id="sc"></div>
+</section>
+<p class="note">הדפוס הוא מרקם אקראי חלש בתדרים מרחביים בינוניים שמצלמת טלפון עדיין קולטת. בשיטות עם מסכה העוצמה מלאה באזורים מפורטים וכשליש באזורים חלקים. אפשר גם להוסיף אותו לצבע בלבד, שהעין רואה בפחות דיוק. הבדיקה בוחנת אם אפשר לראות את הדפוס, לא אם מצלמה יכולה לקרוא אותו. הדוגמאות נוצרות בזמן אמת; אפשר להעלות תמונה אמיתית. גרסה 0.1.0.</p>
+</main>
+<script src="/comb-heic.js"></script>
+<script>
+(function(){'use strict';
+var W=1024,H=768,$=function(i){return document.getElementById(i)};
+function rng(s){return function(){s|=0;s=s+0x6D2B79F5|0;var t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function gauss(r){var u=1-r(),v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(6.283185307*v)}
+function boxBlur(a,w,h,rad){var o=new Float32Array(a.length),t=new Float32Array(a.length),x,y,s,k,n=2*rad+1;
+ for(y=0;y<h;y++){s=0;for(k=-rad;k<=rad;k++)s+=a[y*w+Math.min(w-1,Math.max(0,k))];for(x=0;x<w;x++){t[y*w+x]=s/n;s+=a[y*w+Math.min(w-1,x+rad+1)]-a[y*w+Math.max(0,x-rad)]}}
+ for(x=0;x<w;x++){s=0;for(k=-rad;k<=rad;k++)s+=t[Math.min(h-1,Math.max(0,k))*w+x];for(y=0;y<h;y++){o[y*w+x]=s/n;s+=t[Math.min(h-1,y+rad+1)*w+x]-t[Math.max(0,y-rad)*w+x]}}
+ return o}
+// band-limited pseudo-random field, unit std: periods of about 4 to 14 px
+var pat=null;
+function pattern(){if(pat&&pat.length===W*H)return pat;var r=rng(20260602),n=W*H,a=new Float32Array(n),i;for(i=0;i<n;i++)a[i]=gauss(r);
+ var b1=boxBlur(boxBlur(a,W,H,1),W,H,1),b2=boxBlur(boxBlur(boxBlur(a,W,H,3),W,H,3),W,H,3),p=new Float32Array(n),s=0;
+ for(i=0;i<n;i++){p[i]=b1[i]-b2[i];s+=p[i]*p[i]}s=Math.sqrt(s/n);for(i=0;i<n;i++)p[i]/=s;pat=p;return p}
+// ---- covers (drawn at W x H)
+function drawCover(kind){W=1024;H=768;var c=document.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d'),g,i,r=rng(7);
+ if(kind==='sky'){g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#4a86d8');g.addColorStop(1,'#b8d8f2');x.fillStyle=g;x.fillRect(0,0,W,H);
+  for(i=0;i<9;i++){var cx=r()*W,cy=H*.2+r()*H*.55,rd=90+r()*160;g=x.createRadialGradient(cx,cy,0,cx,cy,rd);g.addColorStop(0,'rgba(255,255,255,.5)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,W,H)}}
+ else if(kind==='grad'){g=x.createLinearGradient(0,0,W,H*.4);g.addColorStop(0,'#2c2c30');g.addColorStop(.5,'#8a8a92');g.addColorStop(1,'#e2e2e6');x.fillStyle=g;x.fillRect(0,0,W,H)}
+ else if(kind==='face'){g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,'#8a7f78');g.addColorStop(1,'#cfc6bd');x.fillStyle=g;x.fillRect(0,0,W,H);
+  x.fillStyle='#2b2320';x.beginPath();x.ellipse(W/2,H*.4,200,235,0,0,7);x.fill();
+  g=x.createRadialGradient(W/2-60,H*.34,20,W/2,H*.42,230);g.addColorStop(0,'#f0c4a4');g.addColorStop(.7,'#d9a283');g.addColorStop(1,'#b47c60');x.fillStyle=g;x.beginPath();x.ellipse(W/2,H*.44,165,215,0,0,7);x.fill();
+  g=x.createLinearGradient(0,H*.7,0,H);g.addColorStop(0,'#c18f74');g.addColorStop(1,'#7b5646');x.fillStyle=g;x.fillRect(W/2-85,H*.7,170,H*.3);
+  x.fillStyle='#3b4a63';x.beginPath();x.ellipse(W/2,H*1.05,360,150,0,0,7);x.fill()}
+ else{var d=x.createImageData(W,H),p=d.data,o,y,xx,v,hue;var seeds=[rng(1),rng(2),rng(3)],ph=[];for(i=0;i<12;i++)ph.push([r()*6,r()*6,.02+r()*.12,r()*6]);
+  for(y=0;y<H;y++)for(xx=0;xx<W;xx++){v=0;for(i=0;i<12;i++){var q=ph[i];v+=Math.sin(xx*q[2]*Math.cos(q[0])+y*q[2]*Math.sin(q[0])+q[3])*(1/(1+i*.35))}
+   o=(y*W+xx)*4;p[o]=128+v*28+((xx>>3)%2?10:-10);p[o+1]=120+v*30+((y>>4)%2?12:-12);p[o+2]=110+v*34;p[o+3]=255}
+  x.putImageData(d,0,0)}
+ return c}
+var cover=null,orig=null,mask=null,emb=null,mode='lm';
+function loadCover(c){W=c.width;H=c.height;pat=null;var x=c.getContext('2d'),d=x.getImageData(0,0,W,H);orig=d.data;
+ var n=W*H,l=new Float32Array(n),l2=new Float32Array(n),i;for(i=0;i<n;i++){var v=.299*orig[i*4]+.587*orig[i*4+1]+.114*orig[i*4+2];l[i]=v;l2[i]=v*v}
+ var m1=boxBlur(l,W,H,3),m2=boxBlur(l2,W,H,3);mask=new Float32Array(n);
+ for(i=0;i<n;i++){var s=Math.sqrt(Math.max(0,m2[i]-m1[i]*m1[i]));var t=(s-2)/10;t=t<0?0:t>1?1:t;mask[i]=.35+.65*t}
+ render()}
+function embed(amp){var p=pattern(),n=W*H,o=new Uint8ClampedArray(orig),i,a,m,k;
+ for(i=0;i<n;i++){m=mode==='lu'?1:mask[i];a=amp*m*p[i];
+  if(mode==='cm'){k=a*1.5;o[i*4]=orig[i*4]-.381*k;o[i*4+2]=orig[i*4+2]+k}
+  else{o[i*4]=orig[i*4]+a;o[i*4+1]=orig[i*4+1]+a;o[i*4+2]=orig[i*4+2]+a}}
+ return o}
+function put(cv,data){cv.width=W;cv.height=H;cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data),W,H),0,0)}
+function diff(){var d=new Uint8ClampedArray(W*H*4);for(var i=0;i<W*H;i++){for(var k=0;k<3;k++)d[i*4+k]=128+(emb[i*4+k]-orig[i*4+k])*20;d[i*4+3]=255}return d}
+function amp(){return +$('amp').value}
+function render(){if(!orig)return;emb=embed(amp());var st=window.STEGTEST.embedStats(mode,amp());if(st)$('en').textContent='שינוי ממוצע: '+st.rms.toFixed(2)+' דרגות. השינוי המרבי: '+st.max+' (מתוך 255).';put($('c0'),orig);put($('c1'),emb);if(!$('c2').hidden)put($('c2'),diff());if(!$('bld').hidden&&!locked)round()}
+function pick(kind){return new Promise(function(r){r(drawCover(kind))})}
+function setCover(){var k=$('cv').value;if(k==='own'){if(ownC)loadCover(ownC);else $('own').click();return}loadCover(drawCover(k))}
+var ownC=null;$('own').onchange=function(){var f=this.files[0];if(!f)return;$('oe').textContent='טוענים…';function useImg(im){var nw=im.naturalWidth,nh=im.naturalHeight,s=Math.min(1,1024/Math.max(nw,nh)),w=Math.max(16,Math.round(nw*s)),h=Math.max(16,Math.round(nh*s));
+  var c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);ownC=c;var o=$('cv').querySelector('option[value=own]');o.hidden=false;$('cv').value='own';$('oe').textContent='התמונה שלכם: '+nw+' × '+nh+', מוצגת בגודל '+w+' × '+h+'. התמונה משמשת להשוואה ולבדיקה העיוורת.';loadCover(c);resetScore()}
+ var bad=function(m){$('oe').textContent=m||'לא הצלחנו לקרוא את הקובץ. נסו תמונת JPEG,‏ PNG או HEIC.'};
+ COMBHEIC.open(f).then(function(h){if(h){useImg(h);return}
+  var u=URL.createObjectURL(f),im=new Image();im.onerror=function(){URL.revokeObjectURL(u);bad()};im.onload=function(){URL.revokeObjectURL(u);useImg(im)};im.src=u}).catch(function(e){bad(e.message)})};
+$('cv').onchange=function(){setCover();resetScore()};$('md').onchange=function(){mode=this.value;render();resetScore()};
+$('amp').oninput=function(){$('av').textContent=(+this.value).toFixed(1);render();resetScore()};
+function tab(a){$('cmp').hidden=!a;$('bld').hidden=a;$('t1').setAttribute('aria-selected',a);$('t2').setAttribute('aria-selected',!a);if(!a)round()}
+$('t1').onclick=function(){tab(true)};$('t2').onclick=function(){tab(false)};
+var hold=$('hold');function showO(on){put($('c1'),on?orig:emb)}
+hold.onpointerdown=function(e){e.preventDefault();showO(true)};['pointerup','pointerleave','pointercancel'].forEach(function(ev){hold.addEventListener(ev,function(){showO(false)})});hold.oncontextmenu=function(e){e.preventDefault()};
+$('dif').onclick=function(){var c=$('c2');c.hidden=!c.hidden;this.textContent=c.hidden?'הצגת הדפוס (הפרש מוגבר פי 20)':'הסתרת תצוגת הדפוס';if(!c.hidden)put(c,diff())};
+// blind test
+var ans=0,locked=false,right=0,tot=0,ampTag=null;
+function resetScore(){right=0;tot=0;updSc();if(!$('bld').hidden)round()}
+function updSc(){$('sc').textContent=tot?('תוצאה בהגדרה הזו: '+right+' מתוך '+tot+' ('+Math.round(right/tot*100)+'%). בסיכוי אקראי התוצאה היא 50%. כ־15 מתוך 20 ומעלה מעידים שאפשר לראות את הדפוס.'):'עדיין לא נערכו סבבים בהגדרה הזו.'}
+function round(){if(!orig)return;$('bsrc').textContent='בשימוש: '+($('cv').value==='own'?'התמונה שהעליתם':$('cv').options[$('cv').selectedIndex].text)+'.';locked=false;$('rs').textContent='';$('rs').className='res';$('nx').hidden=true;$('p1').disabled=$('p2').disabled=false;
+ ans=Math.random()<.5?1:2;var e=emb||embed(amp());put($('ba'),ans===1?e:orig);put($('bb'),ans===2?e:orig);updSc()}
+function guess(g){if(locked)return;locked=true;tot++;var ok=g===ans;if(ok)right++;$('rs').textContent=ok?'נכון: תמונה '+ans+' הכילה את הדפוס.':'לא נכון: תמונה '+ans+' הכילה את הדפוס.';$('rs').className='res '+(ok?'ok':'no');$('nx').hidden=false;$('p1').disabled=$('p2').disabled=true;updSc()}
+$('p1').onclick=function(){guess(1)};$('p2').onclick=function(){guess(2)};$('nx').onclick=round;$('rst').onclick=resetScore;
+window.STEGTEST={embedStats:function(m,a){var keep=mode;mode=m;var e=embed(a);mode=keep;var s=0,mx=0,i;for(i=0;i<W*H*4;i++)if(i%4!==3){var d=e[i]-orig[i];s+=d*d;mx=Math.max(mx,Math.abs(d))}return{rms:Math.sqrt(s/(W*H*3)),max:mx}},setCover:function(k){$('cv').value=k;setCover()}};
+setCover();
+})();
+</script></body></html>
