@@ -1,0 +1,38 @@
+html[lang=he] {--he-font: Arial, 'Noto Sans Hebrew', system-ui, sans-serif}
+html[lang=he] body, html[lang=he] .sitebar, html[lang=he] .sitebar .sl a, html[lang=he] .sitebar .scanpill, html[lang=he] .sitefoot, html[lang=he] #ccInv {font-family:var(--he-font)}
+html[lang=he] :is(h1,h2,h3,.eyebrow,.sitebar) {letter-spacing:normal}
+html[lang=he] .sbstrip {direction:ltr}
+html[lang=he] .sitebar .sl {margin-left:0;margin-inline-start:auto}
+html[lang=he] .bsteps h2 .n {margin-right:0;margin-inline-end:10px}
+html[lang=he] .bwrap h1 {line-height:1.2}
+html[lang=he] #ccInv {right:auto;left:20px}
+html[lang=he] #ccInv h2 {margin:0 0 8px 28px;letter-spacing:normal}
+html[lang=he] #ccInv button {right:auto;left:10px}
+html[lang=he] :is(pre,code,kbd,samp) {direction:ltr;unicode-bidi:isolate}
+html[lang=he] :is(input[type=url],input[type=email],input[type=number],input[type=range]) {direction:ltr}
+@media(max-width:600px){
+html[lang=he] .sitebar .sl {margin-inline-start:0;gap:0}
+html[lang=he] .sitebar .sl a {padding-inline:5px}
+html[lang=he] .sitebar .scanpill {margin-left:0;padding-inline:9px;white-space:nowrap}
+}
+@media(max-width:560px){html[lang=he] #ccInv{left:12px;right:12px}}
+@media(max-width:350px){
+html[lang=he] .sb-in {gap:3px;padding-inline:8px}
+html[lang=he] .sitebar .sl a {font-size:11px;padding-inline:3px}
+}
+html[lang=he] .split {text-align:start}
+html[lang=he] .bwrap h1 {max-inline-size:100%;text-wrap:balance}
+@media(max-width:350px){html[lang=he] .sitebar .sl a{min-width:35px;padding-inline:3px}html[lang=he] .sitebar .scanpill{padding-inline:8px}}
+html[lang=he] :is(td,th) {text-align:start}
+html[lang=he] .locale-option {display:flex;justify-content:flex-end;padding:4px 22px;font:400 .85rem var(--he-font);background:#f5f3f2}
+html[lang=he] .locale-option a {color:#1f45c6;text-underline-offset:.2em;padding:4px}
+html[lang=he] :is(.msgbox,#value,#result,#payload,#msg) {text-align:start;unicode-bidi:plaintext}
+html[lang=he] :is(.secret,.fp,#pw,#pw2) {direction:ltr;unicode-bidi:isolate}
+html[lang=he] #secureLogoHero svg {direction:ltr}
+@media(max-width:760px){html[lang=he] #secureLogoHero{margin-left:0!important;margin-right:calc(50% - 50vw)!important}}
+html[lang=he] .pp-count {overflow-wrap:anywhere;font-size:clamp(1rem,4.5vw,1.25rem)}
+html[lang=he] [data-page=print] .fit {transform-origin:top right}
+@media print {
+  html[lang=he] [data-page=print] :is(.sitebar,.sbstrip,.locale-option,#combBuild,.build-badge,#pcBuild,#buildStamp) {display:none!important}
+  html[lang=he] [data-page=print] .stage,html[lang=he] [data-page=print] .fit {padding:0!important;margin:0!important}
+}

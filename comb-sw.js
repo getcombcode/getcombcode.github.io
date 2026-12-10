@@ -1,7 +1,9 @@
 /* Comb Code, Copyright (c) 2026 Avi Shor. Free to use, with or without credit. See LICENSE.md. No warranty. */
 // Comb Code offline cache. Same-origin GET only. Bump VERSION to refresh.
-const VERSION='prism-shell-175';
+const VERSION='prism-shell-176-he-preview';
 const SHELL=[
+  '/locale-client.js',
+  '/he.css','/he/index.html','/he/offline.html','/he/use.html','/he/scan.html','/he/manifest.webmanifest','/he/motion.js','/he/comb-pwa.js','/he/first-run.js','/he/comb-parts.js','/he/tester-invite.js','/he/comb-demos.js','/he/comb-issuers.js','/he/comb-share.js',
   './','index.html','landing.html','use.html','comb.html','docs.html','print.html','progress.html','install.html','comb-secure.html','boarding.html',
   'scan.html','reader-lab.html','reader.html','simulator.html','steg.html','stegtest.html','offline.html','404.html',
   'site.css','controls-motion.css','motion.js','use.css','common.css','site-reader.css','site-camera.css','site-install.css','site-secure.css','lab.html','a11y.css','reader-flow.css','reader-flow.js','first-run.css','first-run.js','comb-qrlink.js','camera-ux-overrides.css','comb-creator.css','comb-parts.js','comb-parts.css','comb-demos.js','comb-creator.js','comb-logo.js','comb-share.js','comb-issuers.js',
@@ -17,6 +19,6 @@ self.addEventListener('fetch',e=>{
   if(r.method==='POST'&&new URL(r.url).pathname.endsWith('/share-target')){
     e.respondWith((async()=>{try{const fd=await r.formData();const f=fd.get('image');
       if(f&&f.size){const c=await caches.open('prism-share');await c.put('shared-image',new Response(f,{headers:{'content-type':f.type||'image/png','x-name':f.name||'shared.png'}}))}}catch(_){}
-      return Response.redirect('./use.html?shared=1',303)})());return}if(r.method!=='GET'||new URL(r.url).origin!==location.origin)return;
-  e.respondWith(Promise.resolve().then(()=>r.mode==='navigate'?fetch(r.url,{cache:'no-cache',credentials:'same-origin'}):fetch(r,{cache:'no-cache'})).then(res=>{if(res.ok){const cp=res.clone();caches.open(VERSION).then(c=>c.put(r,cp))}return res}).catch(()=>caches.match(r,{ignoreSearch:true}).then(m=>m||(r.mode==='navigate'?caches.match('offline.html'):Response.error()))));
+      return Response.redirect(new URL(new URL(r.url).pathname.startsWith('/he/')?'/he/use.html?shared=1':'/use.html?shared=1',self.location.origin),303)})());return}if(r.method!=='GET'||new URL(r.url).origin!==location.origin)return;
+  e.respondWith(Promise.resolve().then(()=>r.mode==='navigate'?fetch(r.url,{cache:'no-cache',credentials:'same-origin'}):fetch(r,{cache:'no-cache'})).then(res=>{if(res.ok){const cp=res.clone();caches.open(VERSION).then(c=>c.put(r,cp))}return res}).catch(()=>caches.open(VERSION).then(c=>c.match(r,{ignoreSearch:true})).then(m=>m||(r.mode==='navigate'?caches.open(VERSION).then(c=>c.match(new URL(r.url).pathname.startsWith('/he/')?'/he/offline.html':'/offline.html')):Response.error()))));
 });

@@ -1,0 +1,81 @@
+<!doctype html><!-- Comb Code, Copyright (c) 2026 Avi Shor. Free to use, with or without credit. See LICENSE.md. No warranty. -->
+<html lang="he" dir="rtl"><head><style id="cc-locale-cover">html{visibility:hidden!important}</style><noscript><meta http-equiv="refresh" content="0;url=/progress.html"></noscript><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.googletagmanager.com 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' https://www.googletagmanager.com https://*.google-analytics.com data: blob:; font-src 'self' data:; connect-src 'self' https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://combcode-stats.avishorwork.workers.dev data: blob: https://combcode-locale.avishorwork.workers.dev; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-G28TD2G4VG"></script>
+<script>(function(){try{var q=location.search;if(/[?&]cc_me=1/.test(q))localStorage.setItem('cc_me','1');if(/[?&]cc_me=0/.test(q))localStorage.removeItem('cc_me');if(localStorage.getItem('cc_me')==='1'){window['ga-disable-G-G28TD2G4VG']=true;return}var v=localStorage.getItem('cc_v');if(!v){v=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('cc_v',v)}var u='https://combcode-stats.avishorwork.workers.dev/hit';function s(t){if(t==='ping'&&document.visibilityState==='hidden')return;fetch(u,{method:'POST',mode:'no-cors',keepalive:true,headers:{'Content-Type':'text/plain'},body:JSON.stringify({v:v,t:t,p:location.pathname})}).catch(function(){})}s('view');setInterval(function(){s('ping')},20000)}catch(e){}})()</script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-G28TD2G4VG');
+</script>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#fff"><title>Comb Code · מצב הפיתוח</title><meta name="description" content="מה Comb Code קורא היום, מה כבר נמדד ומה נבדק בהמשך.">
+<link rel="manifest" href="/he/manifest.webmanifest"><link rel="icon" href="/brand/icon-32.png"><link rel="apple-touch-icon" href="/brand/icon-180.png"><link rel="stylesheet" href="/site.css">
+<style>
+:root{color-scheme:light;--ink:#251f21;--muted:#585254;--line:#eae9ea;--teal:#367464;--ground:#F4F4F6;--red:#c32434}
+*{box-sizing:border-box}body{margin:0;background:#fff;color:var(--ink);font:16px/1.65 Poppins,system-ui,-apple-system,"Segoe UI",sans-serif}
+.pg{max-width:980px;margin:0 auto;padding:0 22px 20px}
+.pg h1{font-size:44px;line-height:1.1;margin:40px 0 10px;font-weight:700;letter-spacing:-.01em}
+.pg .lede{font-size:18px;color:var(--muted);max-width:38em;margin:0}
+.pg .asof{font-size:13px;color:var(--muted);margin:14px 0 0}
+.pg h2{font-size:26px;line-height:1.2;margin:44px 0 12px;font-weight:600}
+.pg a{color:var(--teal);font-weight:600}.pg a:focus-visible,.pg summary:focus-visible{outline:3px solid #9ac8bb;outline-offset:2px;border-radius:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:24px}
+.card{border:1px solid var(--line);border-radius:16px;padding:20px;background:#fff}
+.card .k{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.card .v{font-size:34px;line-height:1.1;font-weight:700;margin:6px 0 4px}
+.card p{margin:6px 0 0;font-size:14.5px;color:var(--muted)}
+.card.warn{background:var(--ground);border-color:var(--ground)}
+.tbl{width:100%;border-collapse:collapse;font-size:15px}.tbl th,.tbl td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top}.tbl th{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 10px;border-radius:999px;white-space:nowrap}.ok{background:#e3f0ec;color:#245246}.no{background:#f9e3e5;color:#8d1a27}.part{background:#fbf0d4;color:#A65200}
+.pg ul{padding-left:20px}.pg li{margin:8px 0}
+.note{background:var(--ground);border-radius:14px;padding:18px 20px;margin-top:18px}
+details.log{border:1px solid var(--line);border-radius:16px;margin-top:14px;background:#fff}
+details.log>summary{cursor:pointer;list-style:none;padding:18px 20px;font-weight:600;min-height:48px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+details.log>summary::-webkit-details-marker{display:none}
+details.log>summary:after{content:"+";font-size:24px;line-height:1;color:var(--muted)}details.log[open]>summary:after{content:"\2212"}
+.logbody{padding:0 20px 20px;border-top:1px solid var(--line)}
+.logbody section{border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;padding:22px 0!important;margin:0!important}
+.logbody h1{font-size:22px;line-height:1.25;margin:8px 0 8px;font-weight:600}.logbody h2{font-size:16px;margin:18px 0 6px;font-weight:600}
+.logbody p,.logbody li{font-size:14.5px;overflow-wrap:anywhere}.logbody small{color:var(--muted);font-size:12px;letter-spacing:.04em}
+.logbody aside{background:var(--ground);padding:14px;border-radius:10px;font-size:14px}
+@media(max-width:560px){.pg{padding:0 16px 16px}.pg h1{font-size:34px;margin-top:28px}.pg h2{font-size:22px}.card .v{font-size:30px}.tbl th:nth-child(3),.tbl td:nth-child(3){display:none}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+</style><link rel="stylesheet" href="/a11y.css"><link rel="stylesheet" href="/controls-motion.css"><meta property="og:type" content="website"><meta property="og:title" content="Comb Code · מצב הפיתוח"><meta property="og:description" content="קוד צבעוני שמכיל יותר."><meta property="og:url" content="https://getcombcode.github.io/progress.html"><meta property="og:image" content="https://getcombcode.github.io/brand/share-banner-1200x630.png?v=2"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Comb Code · Build status"><meta name="twitter:description" content="A color code that holds more."><meta name="twitter:image" content="https://getcombcode.github.io/brand/share-banner-1200x630.png?v=2"><link rel="stylesheet" href="/he.css"><script src="/locale-client.js"></script></head><body><div class="sbstrip"><i style="background:#D7263D"></i><i style="background:#F77F00"></i><i style="background:#F5C518"></i><i style="background:#2DB35A"></i><i style="background:#00B8D9"></i><i style="background:#2E5BFF"></i><i style="background:#B5179E"></i></div><div class="sitebar"><div class="sb-in"><a class="brand" href="index.html" aria-label="דף הבית של Comb Code"><img class="full" src="/brand/logo-horizontal.png" alt="Comb Code"><img class="ic" src="/brand/icon-192.png" alt=""></a><div class="sl"><a href="index.html">בית</a><a href="use.html">יצירה</a><a href="comb.html">מתקדם</a><a href="docs.html">תיעוד</a><a href="beta.html">אנדרואיד<span class="bt"> בטא</span></a></div><a class="scanpill" href="scan.html"><span class="l">סריקת קוד</span><span class="s">סריקה</span></a></div></div><main class="pg">
+<h1>איפה Comb עומד היום?</h1>
+<p class="lede">מה נקרא היום, מה נמדד ומה בודקים בהמשך. כל הנתונים כאן מבוססים על הרצות הבדיקה שבמאגר.</p>
+<p class="asof">הנתונים נאספו מבדיקות במחשב עם תמונות שנוצרו לצורך בדיקה. ההרצה העדכנית ביותר היא מ־22 בנובמבר 2026.</p>
+
+<div class="cards">
+<div class="card"><div class="k">קורא, מגבלה של שנייה</div><div class="v">490 / 720</div><p>תוצאות מדויקות תוך שנייה במערך של 720 תמונות שנוצרו לבדיקה, במחשב. לא נמצאו תוצאות שגויות.</p></div>
+<div class="card"><div class="k">קורא, ללא מגבלה של שנייה</div><div class="v">719 / 720</div><p>תוצאות מדויקות באותו מערך עם מגבלה של 30 שניות, במחשב. לא נמצאו תוצאות שגויות.</p></div>
+<div class="card"><div class="k">בהמשך</div><div class="v">בדיקה בטלפונים</div><p>הצעד הבא הוא בדיקה במצלמות של טלפונים אמיתיים. כל המספרים בדף הזה נמדדו עד כה במחשב.</p></div>
+</div>
+
+<h2>מה עובד</h2>
+<div class="tw"><table class="tbl"><tr><th>פריט</th><th>מצב</th><th>פירוט</th></tr>
+<tr><td>יצירת קוד</td><td><span class="tag ok">עובד</span></td><td>טקסט או קישור, שישה גדלים, צבע או שחור־לבן ותיקון שגיאות. עד 4,561 בתים בצבע.</td></tr>
+<tr><td>קריאה מתמונה שמורה</td><td><span class="tag ok">עובד</span></td><td>עובד ללא חיבור, בתוך הדפדפן, בלי להעלות דבר. מוצג רק תוכן שעבר את בדיקת השלמות.</td></tr>
+<tr><td>תוצאות שגויות</td><td><span class="tag ok">לא נצפו</span></td><td>בבדיקות ההשוואה לא נצפו תוצאות שגויות. אם הקריאה נכשלת, הקורא מציין זאת ולא מנחש.</td></tr>
+<tr><td>מצלמה בשידור חי</td><td><span class="tag part">בבדיקה</span></td><td>נבדק בדפדפנים במחשב ובדפדפנים המדמים טלפון, עם קלט מצלמה מדומה.</td></tr>
+<tr><td>מצלמות בטלפונים אמיתיים</td><td><span class="tag part">בסבב הבא</span></td><td>בסבב הבא ייבדקו סריקות ממצלמות של טלפונים אמיתיים.</td></tr>
+<tr><td>קודים מודפסים</td><td><span class="tag part">בסבב הבא</span></td><td>בדיקות הדפסה בלייזר ובהזרקת דיו, על נייר מבריק ומט ובתנאי חוץ וצל חלקי, מתוכננות לסבב הבא.</td></tr>
+</table></div>
+
+<h2>בעבודה</h2>
+<ul>
+<li>המטרה הנוכחית היא לקרוא את תמונת ה־JPEG הצפופה, המטושטשת והסגולה שסופקה לבדיקה.</li>
+<li>התמונה עם סנוור נקראת כשהקורא פועל ללא מגבלת זמן.</li>
+<li>תמונה אחת מתוך 720 עדיין אינה נקראת בתוך 30 שניות.</li>
+<li>נזק כבד: בגרסת הייחוס 0.1.1 נקראו 48.6% מהתמונות עם הסתרה של 10% וסנוור, לעומת יעד של 90%. המערך ממתין לבדיקה חוזרת בקורא הנוכחי.</li>
+<li>צפיפות QR נבדקת בנפרד מול קוראי QR. התוצאות יתפרסמו כאן לאחר אימות.</li>
+</ul>
+<div class="note"><b>איך לקרוא את המספרים?</b> הם מבוססים על תמונות שנוצרו ונבדקו בדפדפן מחשב. הם מייצגים את הביצועים בדפדפן הזה. השוואות טלפונים ואפליקציות QR יגיעו בהמשך. אם תוצאה הייתה רגישה לזמן ההרצה, דוח הבדיקה מציין זאת.</div>
+
+<h2>להתנסות</h2>
+<p class="pager"><a href="use.html">יצירה וסריקה של קוד</a> &nbsp;·&nbsp; <a href="reader-lab.html">מעבדת הקורא</a> &nbsp;·&nbsp; <a href="simulator.html">מדמה עומס</a> &nbsp;·&nbsp; <a href="/test-report.json">הורדת דוח הבדיקה הראשון</a> &nbsp;·&nbsp; <a href="docs.html#measured">המדידות בתיעוד</a></p>
+
+</main><script src="comb-pwa.js"></script>
+<div class="sitefoot"><div class="pcredit-in" style="margin-bottom:8px">Comb Code מאת <a href="https://getcombcode.github.io/">אבי שור</a> &middot; <a href="license.html">רישיון</a></div><a href="landing.html">בית</a><a href="use.html">יצירה</a><a href="comb.html">מתקדם</a><a href="docs.html">תיעוד</a><a href="install.html">התקנה</a><a href="https://github.com/getcombcode/getcombcode.github.io">GitHub</a></div>
+<script>if(location.hash==="#log"){var d=document.getElementById("log");if(d)d.open=true}</script>
+<script src="motion.js"></script></body></html>

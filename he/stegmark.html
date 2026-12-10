@@ -1,0 +1,105 @@
+<!doctype html><html lang="he" dir="rtl"><head><style id="cc-locale-cover">html{visibility:hidden!important}</style><noscript><meta http-equiv="refresh" content="0;url=/stegmark.html"></noscript><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://combcode-locale.avishorwork.workers.dev; default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src blob:"><link rel="icon" href="/brand/icon-32.png"><link rel="apple-touch-icon" href="/brand/icon-180.png"><title>מעבדת Comb · סימון בלתי נראה</title>
+<!-- Comb Code, Copyright (c) 2026 Avi Shor. Free to use, with or without credit. See LICENSE.md. No warranty. -->
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#111;background:#fff}
+main{max-width:760px;margin:0 auto;padding:20px 14px 60px}h1{font-size:24px;margin:6px 0 4px}p.s{color:#555;margin:0 0 12px;font-size:15px}
+.tabs{display:flex;gap:6px;margin:12px 0}.tabs button{flex:1;padding:10px;border:1px solid #ddd;background:#f6f6f8;border-radius:10px;font:inherit;cursor:pointer}.tabs button[aria-selected=true]{background:#111;color:#fff;border-color:#111}
+label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}input[type=text]{width:100%;padding:10px;border:1px solid #ccc;border-radius:10px;font:inherit}input[type=range]{width:100%}
+label.up,button.b{display:block;width:100%;text-align:center;padding:13px;border:0;border-radius:12px;background:#2b5cff;color:#fff;font:inherit;font-weight:700;cursor:pointer;margin:8px 0}button.g{background:#111}button.b:disabled{background:#b9c5f5}
+canvas{width:100%;height:auto;display:block;border-radius:6px;background:#eee;margin-top:8px}.cap{font-size:13px;color:#555;margin:4px 0}.res{font-size:20px;font-weight:700;margin:10px 0}.ok{color:#17692f}.no{color:#b3261e}
+a.dl{display:block;text-align:center;padding:13px;border-radius:12px;background:#111;color:#fff;text-decoration:none;font-weight:700;margin:8px 0}[hidden]{display:none!important}.note{font-size:13px;color:#555;margin-top:18px}
+</style><link rel="stylesheet" href="/he.css"><script src="/locale-client.js"></script></head><body><main>
+<h1>סימון בלתי נראה</h1>
+<p class="s">הסתירו בתמונה קוד קצר (עד 12 תווים), כדי שמצלמת הטלפון תוכל לקרוא אותו ממסך. כלי ניסיוני. דבר לא יוצא מהמכשיר.</p>
+<div class="tabs"><button id="t1" aria-selected="true">יצירה</button><button id="t2" aria-selected="false">סריקה</button></div>
+<section id="mk">
+<label class="up" for="fi">בחירת תמונה</label><input type="file" id="fi" accept="image/*,.heic,.heif" hidden>
+<div class="cap" id="fn">JPEG,‏ PNG או HEIC. התמונה נחתכת ליחס 4:3.</div>
+<label for="cd">קוד עד 12 תווים: אותיות, ספרות וסימנים בסיסיים</label><input type="text" id="cd" maxlength="12" value="Avi7" autocomplete="off"><div class="cap" id="cc">לקוד בן ארבעה תווים דרושה עוצמה של כ־2.</div>
+<label for="am">עוצמה: <span id="av">2.0</span> ערך נמוך קשה יותר לראות וגם קשה יותר לקרוא</label><input type="range" id="am" min="0.5" max="8" step="0.25" value="2">
+<label style="font-weight:400"><input type="checkbox" id="fr" checked> הוספת מסגרת סריקה לתמונה (מומלץ: מאפשר לסורק לזהות אותה אוטומטית)</label><button class="b" id="go" disabled>יצירת תמונה מסומנת</button>
+<div id="mo" hidden><canvas id="mc"></canvas><button class="b g" id="fs">הצגה במסך מלא לסריקה</button><div class="cap" id="mr"></div><a class="dl" id="dl" download="marked.png">הורדת PNG</a><div class="cap">במצב מסך מלא תופיע מסגרת לבנה כדי שהסורק יזהה את התמונה אוטומטית. הציגו את התמונה על מסך בגודל מלא וסרקו אותה מטלפון אחר בלשונית הסריקה. שמרו כ־PNG; דחיסת JPEG או אפליקציות צ׳אט עלולות להחליש את הסימון.</div></div>
+</section>
+<section id="sc" hidden>
+<p class="s">מלאו את המסגרת הלבנה בתמונה המסומנת שעל המסך השני. החזיקו את המצלמה יציבה, הגבירו את בהירות המסך והימנעו מסנוור. הקורא משלב מספר פריימים ומחשב את הממוצע שלהם.</p>
+<button class="b" id="cam">הפעלת המצלמה</button>
+<canvas id="vc" hidden></canvas><div class="cap" id="lk"></div>
+<div class="res" id="rs"></div><div class="cap" id="st"></div>
+<label class="up" for="pf" style="background:#111">או סרקו תמונה מהגלריה</label><input type="file" id="pf" accept="image/*,.heic,.heif" hidden>
+</section>
+<div id="ov" hidden style="position:fixed;inset:0;background:#000;z-index:9"><canvas id="oc" style="position:absolute;left:0;top:0;width:100%;height:100%;margin:0;border-radius:0;background:#000"></canvas></div><p class="note">מרקם מחזורי חלש נושא 32 סיביות ונתוני תיקון שגיאות. הקורא מיישר את התמונה לפי המסגרת, מזהה תבנית סנכרון, מחשב ממוצע של החזרות וקורא את הקוד. נמדד עד כה בהדמיה בלבד; בדיקת טלפון אמיתי עדיין ממתינה. גרסה 0.1.0.</p>
+</main>
+<script src="/comb-heic.js"></script><script src="/stegmark.js"></script>
+<script>
+(function(){'use strict';var $=function(i){return document.getElementById(i)},S=STEGMARK,W=S.W,H=S.H;
+function tab(a){$('mk').hidden=!a;$('sc').hidden=a;$('t1').setAttribute('aria-selected',a);$('t2').setAttribute('aria-selected',!a);if(a)stopCam()}
+$('t1').onclick=function(){tab(true)};$('t2').onclick=function(){tab(false)};
+var src=null;
+function loadAny(f){return COMBHEIC.open(f).then(function(h){if(h)return h;return new Promise(function(res,rej){var u=URL.createObjectURL(f),im=new Image();im.onload=function(){URL.revokeObjectURL(u);res(im)};im.onerror=function(){URL.revokeObjectURL(u);rej(new Error('לא הצלחנו לקרוא את הקובץ. נסו תמונת JPEG,‏ PNG או HEIC.'))};im.src=u})})}
+$('fi').onchange=function(){var f=this.files[0];if(!f)return;$('fn').textContent='טוענים…';loadAny(f).then(function(im){var nw=im.naturalWidth,nh=im.naturalHeight,cw=Math.min(nw,nh*4/3),ch=cw*3/4,sx=(nw-cw)/2,sy=(nh-ch)/2,BW=Math.max(W,Math.min(3072,Math.floor(cw/4)*4)),BH=BW*3/4,c=document.createElement('canvas');c.width=BW;c.height=BH;var x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(im,sx,sy,cw,ch,0,0,BW,BH);src=c;$('fn').textContent=nw+' × '+nh+' התמונה מוכנה. גודל הפלט: '+BW+' × '+BH+'.';$('go').disabled=false}).catch(function(e){$('fn').textContent=e.message})};
+var touched=false,SUG={4:2,6:2.5,8:3,12:4};function kOf(n){return n<=4?4:n<=6?6:n<=8?8:12}
+$('cd').oninput=function(){var n=this.value.length||1,k=kOf(n);$('cc').textContent=n+' תווים, '+k+' תאים. העוצמה המומלצת לקריאה: '+SUG[k]+'.';if(!touched){$('am').value=SUG[k];$('av').textContent=SUG[k].toFixed(1)}};
+$('am').oninput=function(){touched=true;var v=+this.value;$('av').textContent=v.toFixed(1);};
+var A=64,fcan=null;
+function frameCanvas(pic){var k=pic.width/W,FW=Math.round((W+2*A+64)*k),FH=Math.round((H+2*A+64)*k),c=document.createElement('canvas');c.width=FW;c.height=FH;var x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,FW,FH);x.fillStyle='#fff';x.fillRect(32*k,32*k,(W+2*A)*k,(H+2*A)*k);x.fillStyle='#000';x.fillRect(56*k,56*k,(W+2*A-48)*k,(H+2*A-48)*k);x.drawImage(pic,(32+A)*k,(32+A)*k);return c}
+$('go').onclick=function(){if(!src)return;var raw=($('cd').value||'').replace(/[^\x20-\x7e]/g,''),k=kOf(Math.max(raw.length,1)),d=[];for(var i=0;i<k;i++)d.push(i<raw.length?raw.charCodeAt(i)&255:0);
+ var b=$('go');b.disabled=true;b.textContent='מעבד…';setTimeout(function(){var BW=src.width,BH=src.height,sc=document.createElement('canvas');sc.width=W;sc.height=H;var sx=sc.getContext('2d');sx.imageSmoothingQuality='high';sx.drawImage(src,0,0,W,H);var sid=sx.getImageData(0,0,W,H),out=new Float32Array(W*H);S.embed(sid.data,d,+$('am').value,true,false,out);
+  var bx=src.getContext('2d'),bid=bx.getImageData(0,0,BW,BH),bd=bid.data,r=W/BW,q=0,y,xx,c;
+  for(y=0;y<BH;y++){var v=(y+.5)*r-.5,y0=Math.floor(v),fy=v-y0,ya=Math.max(0,Math.min(H-1,y0)),yb=Math.max(0,Math.min(H-1,y0+1));
+   for(xx=0;xx<BW;xx++){var u=(xx+.5)*r-.5,x0=Math.floor(u),fx=u-x0,xa=Math.max(0,Math.min(W-1,x0)),xb=Math.max(0,Math.min(W-1,x0+1)),
+    dl=(out[ya*W+xa]*(1-fx)+out[ya*W+xb]*fx)*(1-fy)+(out[yb*W+xa]*(1-fx)+out[yb*W+xb]*fx)*fy,p=(y*BW+xx)*4;
+    for(c=0;c<3;c++){var o=Math.round(bd[p+c]+dl);o=o<0?0:o>255?255:o;q+=(o-bd[p+c])*(o-bd[p+c]);bd[p+c]=o}}}
+  $('mr').textContent='שינוי שנמדד: '+Math.sqrt(q/(BW*BH*3)).toFixed(2)+' דרגות RMS מתוך 255. תאים בשימוש: '+k+'. Size '+BW+' × '+BH+'.';
+  var pc=document.createElement('canvas');pc.width=BW;pc.height=BH;pc.getContext('2d').putImageData(bid,0,0);
+  var fin=$('fr').checked?frameCanvas(pc):pc;fcan=frameCanvas(pc);var cv=$('mc');cv.width=Math.min(fin.width,1600);cv.height=Math.round(fin.height*cv.width/fin.width);cv.getContext('2d').drawImage(fin,0,0,cv.width,cv.height);
+  fin.toBlob(function(bl){$('dl').href=URL.createObjectURL(bl);$('mo').hidden=false;b.disabled=false;b.textContent='יצירת תמונה מסומנת'},'image/png')},30)};
+// ---- scanner
+var stream=null,vid=null,timer=null,busy=false,avg=null,nfr=0,single=0,MAXN=10;
+function guide(w,h){var gw=Math.min(.92*w,.92*h*4/3),gh=gw*3/4,x=(w-gw)/2,y=(h-gh)/2;return {x:x,y:y,w:gw,h:gh,c:[[x,y],[x+gw,y],[x+gw,y+gh],[x,y+gh]]}}
+function show(r,frames){var txt=r.ok?String.fromCharCode.apply(null,r.data.filter(function(v){return v}).map(function(v){return v})):'';$('rs').className='res '+(r.ok?'ok':'');$('rs').textContent=r.ok?'קוד: '+txt:'קוראים…';$('st').textContent=(r.ok?'נקרא מ־':'פריימים שנבדקו: ')+frames+(r.ok?' פריימים. ':'. ')+(r.ok?'תאים: '+r.k+'.':'קוראים…')}
+function addFrame(rgba,w,h,corners){var Es=S.frameTile(rgba,w,h,corners,true),r1=S.readTile(Es);
+ if(!avg){avg=new Float32Array(Es.length);nfr=0}nfr=Math.min(nfr+1,MAXN);for(var i=0;i<avg.length;i++)avg[i]+=(Es[i]-avg[i])/nfr;
+ var r2=S.readTile(avg);return r1.ok?{r:r1,n:1}:{r:r2,n:nfr}}
+var tr={c:null,miss:99},lastFr=null,lastW=0,lastH=0,tm2=null,searchSince=0;
+function track(dq){if(dq){if(tr.c){var dx=0,dy=0,i;for(i=0;i<4;i++){dx+=dq[i][0]-tr.c[i][0];dy+=dq[i][1]-tr.c[i][1]}var jump=Math.hypot(dx/4,dy/4),dg=Math.hypot(dq[2][0]-dq[0][0],dq[2][1]-dq[0][1]);
+   if(jump>.15*dg)tr.c=dq;else tr.c=tr.c.map(function(p,i){return [p[0]+(dq[i][0]-p[0])*.5,p[1]+(dq[i][1]-p[1])*.5]})}else tr.c=dq;tr.miss=0}else tr.miss++;
+ return tr.miss===0?'locked':(tr.c&&tr.miss<=15)?'hold':'search'}
+function loop(){if(!stream){return}if(!vid.videoWidth){timer=setTimeout(loop,100);return}
+ var vc=$('vc'),w=vid.videoWidth,h=vid.videoHeight;vc.width=w;vc.height=h;var x=vc.getContext('2d',{willReadFrequently:true});x.drawImage(vid,0,0,w,h);var fr=x.getImageData(0,0,w,h),dq=null;try{dq=detect(fr.data,w,h)}catch(e){}
+ var st=track(dq),g=guide(w,h);lastFr=fr;lastW=w;lastH=h;x.lineWidth=Math.max(3,w/200);
+ if(st==='search'){if(!searchSince)searchSince=Date.now();x.strokeStyle='#fff';x.strokeRect(g.x,g.y,g.w,g.h);$('lk').textContent='מחפשים את התמונה. הציגו אותה במסך מלא עם המסגרת הלבנה, או התאימו אותה למסגרת הלבנה כאן.'}
+ else{searchSince=0;var q=tr.c;x.strokeStyle=st==='locked'?'#2c2':'#e90';x.beginPath();x.moveTo(q[0][0],q[0][1]);for(var u=1;u<4;u++)x.lineTo(q[u][0],q[u][1]);x.closePath();x.stroke();$('lk').textContent=st==='locked'?'התמונה זוהתה. החזיקו את המצלמה יציבה.':'המעקב נשמר (המסגרת לא זוהתה לרגע).'}
+ timer=setTimeout(loop,60)}
+function decodeLoop(){if(!stream)return;tm2=setTimeout(decodeLoop,120);if(busy||!lastFr)return;var st=tr.miss===0?1:(tr.c&&tr.miss<=15)?2:0,cor=null;
+ if(st)cor=tr.c;else if(searchSince&&Date.now()-searchSince>1500)cor=guide(lastW,lastH).c;if(!cor)return;busy=true;var fr=lastFr,w=lastW,h=lastH,c2=cor.map(function(p){return p.slice()});
+ setTimeout(function(){try{var o=addFrame(fr.data,w,h,c2);show(o.r,o.n);if(o.r.ok){stopCam();return}}catch(e){$('st').textContent='שגיאה: '+e.message}busy=false},10)}
+function stopCam(){if(timer)clearTimeout(timer);if(tm2)clearTimeout(tm2);timer=null;tm2=null;busy=false;if(stream){stream.getTracks().forEach(function(t){t.stop()});stream=null}$('cam').textContent='הפעלת המצלמה'}
+$('cam').onclick=function(){if(stream){stopCam();return}avg=null;nfr=0;$('rs').textContent='';$('st').textContent='';
+ navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}},audio:false}).then(function(s){stream=s;vid=document.createElement('video');vid.muted=true;vid.playsInline=true;vid.srcObject=s;vid.play();$('vc').hidden=false;$('cam').textContent='כיבוי המצלמה';tr={c:null,miss:99};searchSince=0;lastFr=null;loop();decodeLoop()})
+ .catch(function(){$('st').textContent='המצלמה אינה זמינה. אשרו גישה למצלמה או סרקו תמונה מהגלריה.'})};
+$('pf').onchange=function(){var f=this.files[0];if(!f)return;$('st').textContent='קוראים תמונה…';$('rs').textContent='';avg=null;nfr=0;loadAny(f).then(function(im){var w=im.naturalWidth,h=im.naturalHeight,s=Math.min(1,1600/Math.max(w,h));w=Math.round(w*s);h=Math.round(h*s);var c=$('vc');c.hidden=false;c.width=w;c.height=h;var x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,w,h);var fr=x.getImageData(0,0,w,h),g=guide(w,h),dq=null;try{dq=detect(fr.data,w,h)}catch(e){}if(dq)g.c=dq;
+  setTimeout(function(){try{var o=addFrame(fr.data,w,h,g.c);show(o.r,1);x.strokeStyle='#fff';x.lineWidth=Math.max(3,w/200);x.strokeRect(g.x,g.y,g.w,g.h)}catch(e){$('st').textContent='שגיאה: '+e.message}},20)}).catch(function(e){$('st').textContent=e.message})};
+
+// ---- full screen with detection frame: picture at (64,64) size 1024x768 inside a white ring (outer rect -> 1152x896)
+
+$('fs').onclick=function(){if(!fcan)return;var o=$('ov'),c=$('oc'),dpr=window.devicePixelRatio||1;o.hidden=false;c.width=Math.round(innerWidth*dpr);c.height=Math.round(innerHeight*dpr);var x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);
+ var FW=fcan.width,FH=fcan.height,s=Math.min(c.width/FW,c.height/FH);x.imageSmoothingQuality='high';x.drawImage(fcan,(c.width-s*FW)/2,(c.height-s*FH)/2,s*FW,s*FH)};
+$('ov').onclick=function(){this.hidden=true};
+// ---- find the white ring in a camera frame; returns 4 picture corners or null
+function detect(rgba,w,h){var sc=Math.min(1,320/w),dw=Math.round(w*sc),dh=Math.round(h*sc),c=document.createElement('canvas');c.width=dw;c.height=dh;var cx=c.getContext('2d',{willReadFrequently:true}),tmp=detect.t||(detect.t=document.createElement('canvas'));tmp.width=w;tmp.height=h;tmp.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(rgba),w,h),0,0);cx.drawImage(tmp,0,0,dw,dh);
+ var d=cx.getImageData(0,0,dw,dh).data,n=dw*dh,g=new Uint8Array(n),hist=new Float64Array(256),i;for(i=0;i<n;i++){g[i]=(d[i*4]*.299+d[i*4+1]*.587+d[i*4+2]*.114)|0;hist[g[i]]++}
+ var tot=n,sum=0;for(i=0;i<256;i++)sum+=i*hist[i];var wB=0,sB=0,best=-1,th=128;for(i=0;i<256;i++){wB+=hist[i];if(!wB)continue;var wF=tot-wB;if(!wF)break;sB+=i*hist[i];var mB=sB/wB,mF=(sum-sB)/wF,v=wB*wF*(mB-mF)*(mB-mF);if(v>best){best=v;th=i}}
+ th=Math.max(th,110);var lab=new Int32Array(n),stack=new Int32Array(n),bestC=null,L=0;
+ for(i=0;i<n;i++){if(g[i]<=th||lab[i])continue;L++;var sp=0,cnt=0,minS=1e9,maxS=-1e9,minD=1e9,maxD=-1e9,pS=null,pS2=null,pD=null,pD2=null;stack[sp++]=i;lab[i]=L;
+  while(sp){var p=stack[--sp],px=p%dw,py=(p/dw)|0;cnt++;var a=px+py,b=px-py;if(a<minS){minS=a;pS=[px,py]}if(a>maxS){maxS=a;pS2=[px,py]}if(b<minD){minD=b;pD=[px,py]}if(b>maxD){maxD=b;pD2=[px,py]}
+   if(px>0&&g[p-1]>th&&!lab[p-1]){lab[p-1]=L;stack[sp++]=p-1}if(px<dw-1&&g[p+1]>th&&!lab[p+1]){lab[p+1]=L;stack[sp++]=p+1}if(py>0&&g[p-dw]>th&&!lab[p-dw]){lab[p-dw]=L;stack[sp++]=p-dw}if(py<dh-1&&g[p+dw]>th&&!lab[p+dw]){lab[p+dw]=L;stack[sp++]=p+dw}}
+  if(cnt<150)continue;var q=[pS,pD2,pS2,pD],ar=Math.abs((q[0][0]*q[1][1]-q[1][0]*q[0][1])+(q[1][0]*q[2][1]-q[2][0]*q[1][1])+(q[2][0]*q[3][1]-q[3][0]*q[2][1])+(q[3][0]*q[0][1]-q[0][0]*q[3][1]))/2;
+  if(ar<n*.05||cnt/ar>.3)continue;if(!bestC||cnt>bestC.cnt)bestC={cnt:cnt,q:q,ar:ar}}
+ if(!bestC)return null;var q=bestC.q.map(function(p){return [p[0]/sc,p[1]/sc]}),
+  hm=S.homographyPublic([[0,0],[W+2*A,0],[W+2*A,H+2*A],[0,H+2*A]],q);
+ function mp(x,y){var dd=hm[6]*x+hm[7]*y+1;return [(hm[0]*x+hm[1]*y+hm[2])/dd,(hm[3]*x+hm[4]*y+hm[5])/dd]}
+ return [mp(A,A),mp(A+W,A),mp(A+W,A+H),mp(A,A+H)]}
+window.__detect=detect;
+window.__stegtest={addFrame:addFrame,guide:guide};
+})();
+</script></body></html>
