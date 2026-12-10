@@ -17,10 +17,12 @@
    try {const r=await fetch(endpoint,{method:'GET',mode:'cors',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',redirect:'error',signal:controller.signal});return r.ok&&(await r.text())==='he';}catch(_){return false;}finally{clearTimeout(timer);}
  }
  function run(){
-   if(isHebrew){window.combIsraelConfirmed=check();window.combIsraelConfirmed.then(isIL=>isIL?ready():toEnglish());}
-   else {
-     try{const skip=JSON.parse(sessionStorage.getItem(key)||'null');if(skip?.[0]===english&&Date.now()-skip[1]<5000){sessionStorage.removeItem(key);return;}}catch(_){}
-     check().then(isIL=>{if(isIL)jump(hebrew);});
+   if(isHebrew){
+     window.combIsraelConfirmed=check();
+     window.combLocaleStays=window.combIsraelConfirmed.then(isIL=>{if(isIL)ready();else toEnglish();return isIL;});
+   }else{
+     try{const skip=JSON.parse(sessionStorage.getItem(key)||'null');if(skip?.[0]===english&&Date.now()-skip[1]<5000){sessionStorage.removeItem(key);window.combLocaleStays=Promise.resolve(true);return;}}catch(_){}
+     window.combLocaleStays=check().then(isIL=>{if(isIL)jump(hebrew);return !isIL;});
    }
  }
  window.addEventListener('pageshow',e=>{if(e.persisted)run();});

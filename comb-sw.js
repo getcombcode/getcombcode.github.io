@@ -1,6 +1,7 @@
 /* Comb Code, Copyright (c) 2026 Avi Shor. Free to use, with or without credit. See LICENSE.md. No warranty. */
-// Comb Code offline cache. Same-origin GET only. Bump VERSION to refresh.
-const VERSION='prism-shell-176-he-preview';
+// Same-origin offline cache. Keep this worker byte-for-byte at comb-sw.js and prism-sw.js
+// so both current and pre-rename installations update in place. Bump VERSION to refresh.
+const VERSION='prism-shell-177';
 const SHELL=[
   '/locale-client.js',
   '/he.css','/he/index.html','/he/offline.html','/he/use.html','/he/scan.html','/he/manifest.webmanifest','/he/motion.js','/he/comb-pwa.js','/he/first-run.js','/he/comb-parts.js','/he/tester-invite.js','/he/comb-demos.js','/he/comb-issuers.js','/he/comb-share.js',
@@ -20,5 +21,5 @@ self.addEventListener('fetch',e=>{
     e.respondWith((async()=>{try{const fd=await r.formData();const f=fd.get('image');
       if(f&&f.size){const c=await caches.open('prism-share');await c.put('shared-image',new Response(f,{headers:{'content-type':f.type||'image/png','x-name':f.name||'shared.png'}}))}}catch(_){}
       return Response.redirect(new URL(new URL(r.url).pathname.startsWith('/he/')?'/he/use.html?shared=1':'/use.html?shared=1',self.location.origin),303)})());return}if(r.method!=='GET'||new URL(r.url).origin!==location.origin)return;
-  e.respondWith(Promise.resolve().then(()=>r.mode==='navigate'?fetch(r.url,{cache:'no-cache',credentials:'same-origin'}):fetch(r,{cache:'no-cache'})).then(res=>{if(res.ok){const cp=res.clone();caches.open(VERSION).then(c=>c.put(r,cp))}return res}).catch(()=>caches.open(VERSION).then(c=>c.match(r,{ignoreSearch:true})).then(m=>m||(r.mode==='navigate'?caches.open(VERSION).then(c=>c.match(new URL(r.url).pathname.startsWith('/he/')?'/he/offline.html':'/offline.html')):Response.error()))));
+  e.respondWith(Promise.resolve().then(()=>r.mode==='navigate'?fetch(r.url,{cache:'no-cache',credentials:'same-origin'}):fetch(r,{cache:'no-cache'})).then(res=>{if(res.ok){const cp=res.clone();caches.open(VERSION).then(c=>c.put(r,cp))}return res}).catch(()=>caches.open(VERSION).then(c=>c.match(r,{ignoreSearch:true})).then(m=>m||(r.mode==='navigate'?caches.open(VERSION).then(c=>c.match('/offline.html')):Response.error()))));
 });
