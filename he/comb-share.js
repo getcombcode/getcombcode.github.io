@@ -5,18 +5,23 @@
 (async()=>{
   if(!/[?&]shared=1/.test(location.search))return;
   try{
+    // A redirecting page must leave the shared file for the final language.
+    const stays=window.combLocaleStays;
+    if(stays?!(await stays):location.pathname.startsWith('/he/'))return;
     const c=await caches.open('prism-share');const r=await c.match('/shared-image');if(!r)return;
-    const blob=await r.blob();await c.delete('/shared-image');
+    const blob=await r.blob();
     const f=new File([blob],r.headers.get('x-name')||'shared.png',{type:blob.type||'image/png'});
     const run=()=>{
       const i=document.getElementById('upload');if(!i)return false;
       const panel=i.closest('[role="tabpanel"][hidden]');
       if(panel){const tab=document.querySelector('[aria-controls="'+panel.id+'"]');if(tab)tab.click()}
       const dt=new DataTransfer();dt.items.add(f);i.files=dt.files;
-      i.dispatchEvent(new Event('change',{bubbles:true}));return true
+      i.dispatchEvent(new Event('change',{bubbles:true}));
+      c.delete('/shared-image').catch(()=>{});
+      const url=new URL(location.href);url.searchParams.delete('shared');history.replaceState(history.state,'',url);
+      return true
     };
     // The reader may build its UI after DOMContentLoaded, so retry briefly.
     let n=0;const t=setInterval(()=>{if(run()||++n>50)clearInterval(t)},100);
-    history.replaceState(null,'',location.pathname);
   }catch(e){}
 })();
