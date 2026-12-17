@@ -1,7 +1,7 @@
 /* Comb Code, Copyright (c) 2026 Avi Shor. Free to use, with or without credit. See LICENSE.md. No warranty. */
 // Same-origin offline cache. Keep this worker byte-for-byte at comb-sw.js and prism-sw.js
 // so both current and pre-rename installations update in place. Bump VERSION to refresh.
-const VERSION='prism-shell-179';
+const VERSION='prism-shell-180';
 const SHELL=[
   '/locale-client.js',
   '/he.css','/he/index.html','/he/offline.html','/he/use.html','/he/scan.html','/he/manifest.webmanifest','/he/motion.js','/he/comb-pwa.js','/he/first-run.js','/he/comb-parts.js','/he/tester-invite.js','/he/comb-demos.js','/he/comb-issuers.js','/he/comb-share.js',
