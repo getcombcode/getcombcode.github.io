@@ -546,7 +546,8 @@ async function parsePayloadFromEnv(env){const {p}=await openEnv(env);if(!p)throw
 /* ---- gate ---- */
 const gcfg=()=>({code:$('gCode').value.trim().toUpperCase(),no:String(parseInt($('gNo').value,10)||0),date:$('gDate').value});
 function boardedKey(){const g=gcfg();return 'bpBoarded:'+g.code+g.no+':'+g.date}
-function refreshGate(){const g=gcfg();$('gFlightTxt').textContent=g.code+' '+g.no;$('gSub').textContent=prettyDate(g.date)+', offline list';const b=LS.get(boardedKey(),{});$('gN').textContent=Object.keys(b).length;LS.set('bpGate',g)}
+const gateDateFormat=new Intl.DateTimeFormat('he-IL-u-ca-gregory',{day:'numeric',month:'long',timeZone:'UTC'});
+function refreshGate(){const g=gcfg();$('gFlightTxt').textContent=g.code+' '+g.no;$('gSub').textContent=(g.date?gateDateFormat.format(new Date(g.date+'T00:00:00Z'))+' · ':'')+'הרשימה זמינה ללא חיבור';const b=LS.get(boardedKey(),{});$('gN').textContent=Object.keys(b).length;LS.set('bpGate',g)}
 async function drawTrust(){const l=await trusted();$('trustList').innerHTML=l.map((f,i)=>`<div style="font-size:14px;margin:4px 0"><span class="fp">${f}</span> ${i===0?'<span class="chip ok">Comb Air demo key</span>':''}</div>`).join('')}
 function showResult(kind,title,sub,p){
  const ic=kind==='ok'?'&#10003;':'&#10005;';
