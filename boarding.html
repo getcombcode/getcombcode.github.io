@@ -22,7 +22,7 @@ h1{font-size:32px;line-height:1.1;letter-spacing:-.02em;margin:18px 0 6px}
 .lead{color:var(--muted);margin:0 0 16px}
 .pill{font-size:12px;font-weight:600;background:var(--ground);border-radius:99px;padding:4px 11px;color:var(--green);vertical-align:middle}
 .tabs{position:relative;display:flex;background:var(--ground);border-radius:16px;padding:4px;margin:0 0 16px}
-.tabs .thumb{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/3);background:#fff;border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,.12);transition:transform .35s var(--ease)}
+.tabs .thumb{position:absolute;top:4px;bottom:4px;inset-inline-start:4px;width:calc((100% - 8px)/3);background:#fff;border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,.12);transition:transform .35s var(--ease)}
 .tabs button{position:relative;z-index:1;flex:1;border:0;background:transparent;font:600 15px Poppins,system-ui;padding:11px 4px;border-radius:12px;color:var(--muted);cursor:pointer;transition:color .25s ease}
 .tabs button.on{color:var(--ink)}
 .view{animation:vin .4s var(--ease)}
@@ -108,7 +108,7 @@ video{width:100%;border-radius:16px;background:#111;max-height:320px;object-fit:
 <div class="wrap">
 <h1>Boarding pass <span class="pill">Demo</span></h1>
 <p class="lead">A signed boarding pass as a Comb code. The airline issues it, the passenger keeps it offline with a code that refreshes, the gate checks it.</p>
-<div class="tabs" role="tablist"><i class="thumb" id="thumb"></i><button id="tAirline" class="on" role="tab" aria-selected="true" aria-controls="vAirline">Airline</button><button id="tPass" role="tab" aria-selected="false" aria-controls="vPass">Passenger</button><button id="tGate" role="tab" aria-selected="false" aria-controls="vGate">Gate</button></div>
+<div class="tabs" role="tablist" aria-label="Boarding pass views"><i class="thumb" id="thumb" aria-hidden="true"></i><button id="tAirline" class="on" role="tab" aria-selected="true" aria-controls="vAirline">Airline</button><button id="tPass" role="tab" aria-selected="false" tabindex="-1" aria-controls="vPass">Passenger</button><button id="tGate" role="tab" aria-selected="false" tabindex="-1" aria-controls="vGate">Gate</button></div>
 
 <section id="vAirline" class="view" role="tabpanel" aria-labelledby="tAirline">
 <div class="card"><h2>Issue a boarding pass</h2>
@@ -600,11 +600,19 @@ async function loop(){
 /* ---- tabs ---- */
 let cur='airline';
 const TABS=[['airline','vAirline','tAirline'],['pass','vPass','tPass'],['gate','vGate','tGate']];
-function go(v){cur=v;TABS.forEach(([k,id,t],i)=>{const el=$(id);const show=k===v;if(show&&el.hidden){el.hidden=false;el.style.animation='none';void el.offsetWidth;el.style.animation=''}else if(!show)el.hidden=true;$(t).classList.toggle('on',show);$(t).setAttribute('aria-selected',show?'true':'false');if(show)$('thumb').style.transform='translateX('+(i*100)+'%)'});
+const boardingTablist=$('tAirline').parentElement;
+function go(v){cur=v;const rtl=getComputedStyle(boardingTablist).direction==='rtl';TABS.forEach(([k,id,t],i)=>{const el=$(id);const show=k===v;if(show&&el.hidden){el.hidden=false;el.style.animation='none';void el.offsetWidth;el.style.animation=''}else if(!show)el.hidden=true;$(t).classList.toggle('on',show);$(t).setAttribute('aria-selected',show?'true':'false');$(t).tabIndex=show?0:-1;if(show)$('thumb').style.transform='translateX('+(i*100*(rtl?-1:1))+'%)'});
  if(v!=='gate'&&stream){$('camBtn').onclick()}if(v!=='pass')stopLive();
  if(v==='pass')renderPassenger();if(v==='gate'){refreshGate();drawLog()}
  const h=v==='airline'?'':'#'+v;if(location.hash!==h&&!location.hash.startsWith('#p='))history.replaceState(null,'',location.pathname+location.search+h);window.scrollTo({top:0,behavior:'smooth'})}
 $('tAirline').onclick=()=>go('airline');$('tPass').onclick=()=>go('pass');$('tGate').onclick=()=>go('gate');
+boardingTablist.addEventListener('keydown',e=>{
+ const k=e.key;if(!['ArrowLeft','ArrowRight','Home','End'].includes(k))return;
+ const i=TABS.findIndex(([, ,id])=>$(id)===e.target);if(i<0)return;
+ const rtl=getComputedStyle(boardingTablist).direction==='rtl',step=(k==='ArrowRight')!==rtl?1:-1;
+ const n=k==='Home'?0:k==='End'?TABS.length-1:(i+step+TABS.length)%TABS.length;
+ e.preventDefault();const tab=$(TABS[n][2]);tab.focus();tab.click();
+});
 async function init(){
  demoFp=await PrismSecure.fingerprint(demoSigner.publicKey);fillAirports();$('fDate').value=tomorrow;$('fPnr').value=randPnr();
  const g=LS.get('bpGate',null);$('gDate').value=(g&&g.date>=isoDate(new Date()))?g.date:tomorrow;if(g&&g.date>=isoDate(new Date())){$('gCode').value=g.code;$('gNo').value=g.no}
