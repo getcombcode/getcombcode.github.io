@@ -54,6 +54,7 @@ main .result small#verifiedLabel{display:inline-flex;align-items:center;gap:6px;
   border-radius:999px;padding:5px 12px;font:600 11px/1 Poppins,system-ui;letter-spacing:.06em}
 main .result small#verifiedLabel::before{background-image:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%231f9d4d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>')}
 main .result p{font-size:16.5px;font-weight:500;color:#141416;margin:12px 0 14px;overflow-wrap:anywhere}
+main .result a#openLink[hidden]{display:none!important}
 main .result a#openLink{background:linear-gradient(135deg,#2E5BFF,#2250ec);min-height:50px;border-radius:14px;
   box-shadow:0 8px 20px rgba(46,91,255,.25);font-weight:600}
 main .result .controls button{min-height:42px;padding:0 18px;font-size:14px;background:#f7f7f9;border:1px solid #e6e6eb;color:#3a3a3f;border-radius:12px}

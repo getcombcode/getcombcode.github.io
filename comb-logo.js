@@ -50,15 +50,32 @@ Prism.render = function (code, r, canvas) {
 };
 
 /* ---------- controls ---------- */
+const HE_COPY=Object.freeze({
+  "The repair data sits under the logo, so the code stays readable. Damage repair is set to the highest level while a logo is on.": "נתוני תיקון נמצאים מתחת ללוגו כדי שהקוד יישאר קריא. כשמוסיפים לוגו, רמת תיקון השגיאות נקבעת לרמה הגבוהה ביותר.",
+  "Make the logo a little smaller or the text a little shorter.": "נסו להקטין מעט את הלוגו או לקצר את הטקסט.",
+  "Checked: this code reads back with the logo in place.": "הקוד נבדק ונקרא בהצלחה עם הלוגו.",
+  "Choose an image file (PNG, JPG or WebP).": "בחרו קובץ תמונה (PNG, JPG או WebP).",
+  "Logo or photo in the middle (optional)": "לוגו או תמונה במרכז הקוד (לא חובה)",
+  "Checking that the code still reads...": "בודקים שהקוד עדיין קריא...",
+  " The logo size was adjusted to fit.": " גודל הלוגו הותאם לקוד.",
+  "Logo removed.": "הלוגו הוסר.",
+  "Remove logo": "הסרת הלוגו",
+  "Logo size": "גודל הלוגו",
+  "Largest": "הגדול ביותר",
+  "Medium": "בינוני",
+  "Small": "קטן",
+  "Large": "גדול"
+});
+const tr=text=>document.documentElement.lang==='he'?(HE_COPY[text]||text):text;
 const box = document.createElement('div');
 box.className = 'pcx-logo';
 box.style.cssText = 'margin:14px 0;padding:12px 14px;border:1px solid rgba(128,128,128,.35);border-radius:10px';
-box.innerHTML = '<label for="logoFile" style="display:block;font-weight:600">Logo or photo in the middle (optional)</label>' +
+box.innerHTML = '<label for="logoFile" style="display:block;font-weight:600">' + tr('Logo or photo in the middle (optional)') + '</label>' +
   '<input id="logoFile" type="file" accept="image/*" style="margin-top:6px">' +
-  '<div id="logoControls" hidden style="margin-top:8px"><label for="logoSize">Logo size</label> ' +
-  '<select id="logoSize"><option value="10">Small</option><option value="15" selected>Medium</option><option value="20">Large</option><option value="25">Largest</option></select> ' +
-  '<button type="button" id="logoClear">Remove logo</button></div>' +
-  '<div id="logoNote" style="margin-top:8px;font-size:.92em;opacity:.85">The repair data sits under the logo, so the code stays readable. Damage repair is set to the highest level while a logo is on.</div>';
+  '<div id="logoControls" hidden style="margin-top:8px"><label for="logoSize">' + tr('Logo size') + '</label> ' +
+  '<select id="logoSize"><option value="10">' + tr('Small') + '</option><option value="15" selected>' + tr('Medium') + '</option><option value="20">' + tr('Large') + '</option><option value="25">' + tr('Largest') + '</option></select> ' +
+  '<button type="button" id="logoClear">' + tr('Remove logo') + '</button></div>' +
+  '<div id="logoNote" style="margin-top:8px;font-size:.92em;opacity:.85">' + tr('The repair data sits under the logo, so the code stays readable. Damage repair is set to the highest level while a logo is on.') + '</div>';
 const anchor = downloadBtn.closest('.actions') || downloadBtn.parentElement;
 anchor.parentElement.insertBefore(box, anchor);
 const note = box.querySelector('#logoNote'), controls = box.querySelector('#logoControls');
@@ -76,7 +93,7 @@ function check() {
   const code = UI.getCode();
   if (!state.img || !code || !code.logo) { note.style.color = ''; return; }
   if (typeof PrismReader === 'undefined') return;
-  note.textContent = 'Checking that the code still reads...';
+  note.textContent = tr('Checking that the code still reads...');
   setTimeout(() => {
     try {
       const prev = $('preview'), img = prev.getContext('2d').getImageData(0, 0, prev.width, prev.height);
@@ -84,12 +101,12 @@ function check() {
       const ok = res.bytes.length === code.bytes.length && res.bytes.every((x, i) => x === code.bytes[i]);
       if (!ok && state.pct > 10) { stepDown(); return; }
       note.style.color = ok ? '#1a7f37' : '#A65200';
-      note.textContent = ok ? 'Checked: this code reads back with the logo in place.' + (state.auto ? ' The logo size was adjusted to fit.' : '')
-        : 'Make the logo a little smaller or the text a little shorter.';
+      note.textContent = ok ? tr('Checked: this code reads back with the logo in place.') + (state.auto ? tr(' The logo size was adjusted to fit.') : '')
+        : tr('Make the logo a little smaller or the text a little shorter.');
     } catch (e) {
       if (state.pct > 10) { stepDown(); return; }
       note.style.color = '#A65200';
-      note.textContent = 'Make the logo a little smaller or the text a little shorter.';
+      note.textContent = tr('Make the logo a little smaller or the text a little shorter.');
     }
   }, 30);
 }
@@ -101,13 +118,13 @@ box.querySelector('#logoFile').addEventListener('change', e => {
   state.auto = false; state.url = URL.createObjectURL(f);
   const im = new Image();
   im.onload = () => { state.img = im; controls.hidden = false; ecc.value = '3'; ecc.disabled = true; regenerate(); };
-  im.onerror = () => { note.textContent = 'Choose an image file (PNG, JPG or WebP).'; };
+  im.onerror = () => { note.textContent = tr('Choose an image file (PNG, JPG or WebP).'); };
   im.src = state.url;
 });
 box.querySelector('#logoSize').addEventListener('change', e => { state.auto = false; state.pct = +e.target.value; regenerate(); });
 box.querySelector('#logoClear').addEventListener('click', () => {
   state.img = null; controls.hidden = true; ecc.disabled = false; box.querySelector('#logoFile').value = '';
-  note.style.color = ''; note.textContent = 'Logo removed.'; regenerate();
+  note.style.color = ''; note.textContent = tr('Logo removed.'); regenerate();
 });
 for (const id of ['payload', 'size', 'mode']) { const el = $(id); if (el) el.addEventListener('input', scheduleCheck); }
 })();
