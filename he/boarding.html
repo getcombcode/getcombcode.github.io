@@ -95,7 +95,7 @@ video{width:100%;border-radius:16px;background:#111;max-height:320px;object-fit:
 .result.ok{background:#1f9a4c}.result.bad{background:#d7263d}.result.warn{background:#E8710A}
 .result .big{font-size:64px;line-height:1}.result h3{margin:4px 0 2px;font-size:28px;letter-spacing:-.01em}
 .result p{margin:2px 0;opacity:.95}.result .who{font-size:22px;font-weight:700;margin-top:8px}
-.result .meta{display:flex;justify-content:center;gap:22px;margin-top:10px;font-size:15px}.result .meta b{display:block;font-size:26px}
+.result .meta{display:flex;justify-content:center;gap:22px;margin-top:10px;font-size:15px}.result .meta b{display:block;font-size:26px}.result .meta{flex-wrap:wrap;column-gap:clamp(8px,4vw,22px);row-gap:8px}.result .meta>div{min-width:0}
 .scanlog{font-size:13px;color:var(--muted)}.scanlog div{padding:6px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;animation:vin .35s var(--ease)}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px}
 @media(max-width:480px){h1{font-size:27px}.card{padding:14px;border-radius:18px}.route .ap b{font-size:38px}.grid input,.grid select{padding:10px 9px}}
@@ -549,49 +549,51 @@ function boardedKey(){const g=gcfg();return 'bpBoarded:'+g.code+g.no+':'+g.date}
 const gateDateFormat=new Intl.DateTimeFormat('he-IL-u-ca-gregory',{day:'numeric',month:'long',timeZone:'UTC'});
 function refreshGate(){const g=gcfg();$('gFlightTxt').textContent=g.code+' '+g.no;$('gSub').textContent=(g.date?gateDateFormat.format(new Date(g.date+'T00:00:00Z'))+' · ':'')+'הרשימה זמינה ללא חיבור';const b=LS.get(boardedKey(),{});$('gN').textContent=Object.keys(b).length;LS.set('bpGate',g)}
 async function drawTrust(){const l=await trusted();$('trustList').innerHTML=l.map((f,i)=>`<div style="font-size:14px;margin:4px 0"><span class="fp">${f}</span> ${i===0?'<span class="chip ok">Comb Air demo key</span>':''}</div>`).join('')}
+const GATE_CABINS={Y:'תיירים',W:'תיירים משודרגת',J:'עסקים'};
+function gateResultDate(iso){const d=new Date(iso+'T00:00:00Z');return Number.isFinite(d.getTime())?gateDateFormat.format(d):iso}
 function showResult(kind,title,sub,p){
  const ic=kind==='ok'?'&#10003;':'&#10005;';
- $('gResult').innerHTML=`<div class="result ${kind}"><div class="big">${ic}</div><h3>${esc(title)}</h3><p>${esc(sub||'')}</p>${p?`<div class="who">${esc(p.last)}${p.first?'/'+esc(p.first):''}</div><div class="meta"><div><small>SEAT</small><b>${esc(p.seat)}</b></div><div><small>SEQ</small><b>${esc(p.seq)}</b></div><div><small>${esc(CLS[p.cls]||'')}</small><b>${esc(p.code)} ${esc(p.no)}</b></div></div>`:''}</div>`;
+ $('gResult').innerHTML=`<div class="result ${kind}"><div class="big">${ic}</div><h3>${esc(title)}</h3><p>${esc(sub||'')}</p>${p?`<div class="who" dir="ltr">${esc(p.last)}${p.first?'/'+esc(p.first):''}</div><div class="meta"><div><small>מושב</small><b dir="ltr">${esc(p.seat)}</b></div><div><small>מספר סידורי</small><b dir="ltr">${esc(p.seq)}</b></div><div><small>${esc(GATE_CABINS[p.cls]||'')}</small><b dir="ltr">${esc(p.code)} ${esc(p.no)}</b></div></div>`:''}</div>`;
  if(navigator.vibrate)navigator.vibrate(kind==='ok'?60:[80,60,80]);
 }
 function logScan(kind,text){const l=LS.get('bpLog',[]);l.unshift({k:kind,t:text,at:new Date().toTimeString().slice(0,8)});LS.set('bpLog',l.slice(0,12));drawLog()}
-function drawLog(){const l=LS.get('bpLog',[]);$('gLog').innerHTML=l.length?l.map(x=>`<div><span><span class="dot" style="background:${x.k==='ok'?'#1f9a4c':'#d7263d'}"></span>${esc(x.t)}</span><span>${x.at}</span></div>`).join(''):'<div>No scans yet</div>'}
+function drawLog(){const l=LS.get('bpLog',[]);$('gLog').innerHTML=l.length?l.map(x=>`<div><span><span class="dot" style="background:${x.k==='ok'?'#1f9a4c':'#d7263d'}"></span>${esc(x.t)}</span><span>${x.at}</span></div>`).join(''):'<div>עדיין אין סריקות</div>'}
 let lastGood=0;
 async function verifyAtGate(bytes,nowMs){
  nowMs=nowMs??Date.now();
- if(!(bytes.length>73&&bytes[0]===0x50&&bytes[1]===0x42&&bytes[2]===0x52&&bytes[3]===1)){showResult('bad','No live check','This is a static code. A boarding pass here must show the live, refreshing code.');logScan('bad','Static code refused');return}
+ if(!(bytes.length>73&&bytes[0]===0x50&&bytes[1]===0x42&&bytes[2]===0x52&&bytes[3]===1)){showResult('bad','נדרש קוד מתעדכן','זהו קוד קבוע. יש להציג את הקוד המתעדכן בכרטיס העלייה למטוס.');logScan('bad','קוד קבוע נדחה');return}
  const ts=((bytes[4]<<24)|(bytes[5]<<16)|(bytes[6]<<8)|bytes[7])>>>0,sig=bytes.slice(8,72),env=bytes.slice(72);
  const o=await PrismSecure.open(env,{trustedFingerprints:await trusted()});
- if(!o.secure||!o.signed){showResult('bad','Not accepted','This code is not a signed boarding pass.');logScan('bad','Unsigned code');return}
- if(!o.signatureValid){showResult('bad','Forged or altered','The airline signature does not match. Send to the desk.');logScan('bad','Signature failed');return}
- if(!o.trusted){showResult('bad','Unknown issuer','Signed, but not by an airline this gate trusts. Key '+o.signerFingerprint);logScan('bad','Unknown issuer '+o.signerFingerprint);return}
- let p;try{p=parsePayload(new TextDecoder().decode(o.bytes))}catch(e){showResult('bad','Not accepted','Signed, but not a boarding pass.');logScan('bad','Bad content');return}
+ if(!o.secure||!o.signed){showResult('bad','הקוד לא התקבל','הקוד אינו כרטיס עלייה למטוס חתום.');logScan('bad','קוד לא חתום');return}
+ if(!o.signatureValid){showResult('bad','החתימה אינה תואמת','החתימה של חברת התעופה אינה תואמת. יש להפנות את הנוסע לדלפק.');logScan('bad','אימות החתימה נכשל');return}
+ if(!o.trusted){showResult('bad','חברת תעופה לא מוכרת','הכרטיס חתום על ידי חברת תעופה שאינה ברשימת החברות המהימנות של השער. מפתח: '+o.signerFingerprint);logScan('bad','חברת תעופה לא מוכרת: '+o.signerFingerprint);return}
+ let p;try{p=parsePayload(new TextDecoder().decode(o.bytes))}catch(e){showResult('bad','הקוד לא התקבל','הקוד חתום, אך אינו כרטיס עלייה למטוס.');logScan('bad','תוכן לא תקין');return}
  const who=p.last+(p.first?'/'+p.first:'');
  let liveOk=false;try{const raw=unb64(p.K);const k=await crypto.subtle.importKey('raw',raw,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);liveOk=await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},k,sig,catB(bytes.slice(4,8),env))}catch(e){}
- if(!liveOk){showResult('bad','Live check failed','The code was not made by the passenger device that holds this pass.',p);logScan('bad','Live signature failed: '+who);return}
+ if(!liveOk){showResult('bad','אימות הקוד המתעדכן נכשל','הקוד לא נוצר במכשיר שבו שמור הכרטיס.',p);logScan('bad','אימות הקוד המתעדכן נכשל: '+who);return}
  const age=Math.round(nowMs/1000-ts);
- if(age>maxAge(p.ref)){showResult('bad','Code expired','This code is '+(age>=120?Math.round(age/60)+' min':age+' s')+' old. This pass allows '+maxAge(p.ref)+' s. A screenshot does not work. Ask the passenger to open the pass again.',p);logScan('bad','Expired code ('+age+'s): '+who);return}
- if(age<-SKEW){showResult('bad','Code from the future','The phone clock is off by '+(-age)+' s. Ask the passenger to fix the time.',p);logScan('bad','Clock off: '+who);return}
+ if(age>maxAge(p.ref)){showResult('bad','תוקף הקוד פג','הקוד נוצר לפני '+(age>=120?Math.round(age/60)+' דק׳':age+' שנ׳')+'. תוקף הקוד הוא '+maxAge(p.ref)+' שנ׳. צילום מסך אינו תקף. יש לפתוח את הכרטיס מחדש.',p);logScan('bad','תוקף הקוד פג ('+age+' שנ׳): '+who);return}
+ if(age<-SKEW){showResult('bad','שעת הקוד מאוחרת מהצפוי','שעון הטלפון סוטה ב־'+(-age)+' שנ׳. יש לכוון את השעון במכשיר.',p);logScan('bad','שעון המכשיר אינו מכוון: '+who);return}
  const g=gcfg();
- if(p.code!==g.code||p.no!==g.no||p.date!==g.date){showResult('bad','Wrong flight','Pass is for '+p.code+' '+p.no+', '+prettyDate(p.date)+'. This gate is '+g.code+' '+g.no+'.',p);logScan('bad','Wrong flight: '+who);return}
+ if(p.code!==g.code||p.no!==g.no||p.date!==g.date){showResult('bad','טיסה שגויה','הכרטיס מיועד לטיסה '+p.code+' '+p.no+' בתאריך '+gateResultDate(p.date)+'. הטיסה בשער הזה: '+g.code+' '+g.no+'.',p);logScan('bad','טיסה שגויה: '+who);return}
  const b=LS.get(boardedKey(),{}),id=p.pnr+'-'+p.seq;
- if(b[id]){showResult('bad','Already boarded','Scanned at '+b[id]+'.',p);logScan('bad','Already boarded: '+who);return}
+ if(b[id]){showResult('bad','הכרטיס כבר נסרק','הכרטיס נסרק בשעה '+b[id]+'.',p);logScan('bad','הכרטיס כבר נסרק: '+who);return}
  b[id]=new Date().toTimeString().slice(0,5);LS.set(boardedKey(),b);refreshGate();
- showResult('ok','Boarding OK','Signature valid, live code '+Math.max(0,age)+' s old (limit '+maxAge(p.ref)+' s).',p);logScan('ok','Boarded: '+who+' '+p.seat);
+ showResult('ok','אישור עלייה למטוס','החתימה תקינה. הקוד נוצר לפני '+Math.max(0,age)+' שנ׳ (תקף עד '+maxAge(p.ref)+' שנ׳).',p);logScan('ok','עלייה אושרה: '+who+' '+p.seat);
 }
-async function scanEnv(bytes,nowMs){try{await verifyAtGate(bytes,nowMs)}catch(e){showResult('bad','Could not read','The code is damaged or not a Comb code.')}}
+async function scanEnv(bytes,nowMs){try{await verifyAtGate(bytes,nowMs)}catch(e){showResult('bad','לא ניתן לקרוא את הקוד','הקוד פגום או שאינו קוד Comb.')}}
 async function curPass(){const l=passes(),c=LS.get('bpCur',l[0]);return c?splitPass(c):null}
-$('gLatest').onclick=async()=>{const r=await curPass();if(!r){showResult('bad','No pass yet','Issue one on the Airline tab first.');return}scanEnv(await makeLive(r.env,r.d))};
-$('gOld').onclick=async()=>{const r=await curPass();if(!r){showResult('bad','No pass yet','Issue one on the Airline tab first.');return}scanEnv(await makeLive(r.env,r.d,Date.now()-1000),Date.now()+120000)};
+$('gLatest').onclick=async()=>{const r=await curPass();if(!r){showResult('bad','עדיין אין כרטיס','תחילה הנפיקו כרטיס בלשונית חברת התעופה.');return}scanEnv(await makeLive(r.env,r.d))};
+$('gOld').onclick=async()=>{const r=await curPass();if(!r){showResult('bad','עדיין אין כרטיס','תחילה הנפיקו כרטיס בלשונית חברת התעופה.');return}scanEnv(await makeLive(r.env,r.d,Date.now()-1000),Date.now()+120000)};
 $('gImg').onclick=()=>$('gfile').click();
-$('gfile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{await scanEnv(await readFileToEnv(f))}catch(x){showResult('bad','Could not read','No Comb code found in that image.')}e.target.value=''};
+$('gfile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{await scanEnv(await readFileToEnv(f))}catch(x){showResult('bad','לא ניתן לקרוא את הקוד','לא נמצא קוד Comb בתמונה.')}e.target.value=''};
 $('gReset').onclick=()=>{LS.set(boardedKey(),{});LS.set('bpLog',[]);refreshGate();drawLog();$('gResult').innerHTML=''};
 for(const id of['gCode','gNo','gDate'])$(id).addEventListener('change',refreshGate);
 /* camera */
 let stream=null,scanning=false;
 $('camBtn').onclick=async()=>{
  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;scanning=false;$('vid').hidden=true;$('camBtn').textContent='הפעלת המצלמה';return}
- try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280}},audio:false});$('vid').srcObject=stream;$('vid').hidden=false;await $('vid').play();$('camBtn').textContent='כיבוי המצלמה';scanning=true;loop()}catch(e){showResult('bad','Camera not available','Allow camera access, or open an image instead.')}};
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280}},audio:false});$('vid').srcObject=stream;$('vid').hidden=false;await $('vid').play();$('camBtn').textContent='כיבוי המצלמה';scanning=true;loop()}catch(e){showResult('bad','המצלמה אינה זמינה','יש לאפשר גישה למצלמה או לפתוח תמונה במקום זאת.')}};
 const cv=document.createElement('canvas');
 async function loop(){
  while(scanning){const v=$('vid');

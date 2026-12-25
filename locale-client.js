@@ -10,6 +10,12 @@
  const hebrew='/he'+(english==='/'?'/index.html':english);
  const key='cc-locale-english-fallback';
  const jump=path=>location.replace(path+here.search+here.hash);
+ function toHebrew(){
+   if((english==='/'||english==='/index.html')&&hebrew==='/he/index.html'){
+     try{if(!document.referrer||new URL(document.referrer).origin!==here.origin)sessionStorage.setItem('cc-he-beta-entry',String(Date.now()));}catch(_){}
+   }
+   jump(hebrew);
+ }
  function toEnglish(){try{sessionStorage.setItem(key,JSON.stringify([english,Date.now()]));}catch(_){}jump(english);}
  function ready(){const gate=document.getElementById('cc-locale-cover');if(gate)gate.remove();}
  async function check(){
@@ -22,7 +28,7 @@
      window.combLocaleStays=window.combIsraelConfirmed.then(isIL=>{if(isIL)ready();else toEnglish();return isIL;});
    }else{
      try{const skip=JSON.parse(sessionStorage.getItem(key)||'null');if(skip?.[0]===english&&Date.now()-skip[1]<5000){sessionStorage.removeItem(key);window.combLocaleStays=Promise.resolve(true);return;}}catch(_){}
-     window.combLocaleStays=check().then(isIL=>{if(isIL)jump(hebrew);return !isIL;});
+     window.combLocaleStays=check().then(isIL=>{if(isIL)toHebrew();return !isIL;});
    }
  }
  window.addEventListener('pageshow',e=>{if(e.persisted)run();});

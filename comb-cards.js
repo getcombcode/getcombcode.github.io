@@ -202,11 +202,45 @@ function hookResult(resultEl,afterEl){
 
 /* ---------- create-page templates ---------- */
 
+const HE_COPY=Object.freeze({
+  "The expiry time is written inside the code. After it passes, the reader flags the code as expired.": "מועד התפוגה נשמר בקוד. לאחר המועד, הקורא יציג שהכרטיס פג תוקף.",
+  "Standard Wi-Fi payload, the same kind QR codes use.": "פרטי רשת בפורמט תקני, כמו בקודי QR.",
+  "Standard vCard: the reader offers Add to contacts.": "פורמט vCard תקני. לאחר סריקה אפשר להוסיף את הפרטים לאנשי הקשר.",
+  "Hidden network (not shown in the list)": "רשת מוסתרת (לא מופיעה ברשימה)",
+  "WPA/WPA2/WPA3 (most networks)": "WPA/WPA2/WPA3 (רוב הרשתות)",
+  "Entry ticket · Row B seat 14": "כרטיס כניסה · שורה ב׳, מושב 14",
+  "Network name (SSID)": "שם הרשת (SSID)",
+  "Open, no password": "רשת פתוחה, ללא סיסמה",
+  "Ticket · expires": "כרטיס עם תוקף",
+  "Contact details": "פרטי איש קשר",
+  "Wi-Fi password": "סיסמת הרשת",
+  "What is it for": "למה הכרטיס מיועד?",
+  "Ticket details": "פרטי הכרטיס",
+  "Code template": "תבנית קוד",
+  "Wi-Fi details": "פרטי רשת Wi-Fi",
+  "Contact card": "כרטיס איש קשר",
+  "Your message": "ההודעה שלכם",
+  "Valid until": "בתוקף עד",
+  "Home Wi-Fi": "הרשת הביתית",
+  "WEP (old)": "WEP (ישן)",
+  "Full name": "שם מלא",
+  "Job title": "תפקיד",
+  "Password": "סיסמה",
+  "Security": "אבטחה",
+  "Engineer": "מהנדס או מהנדסת",
+  "Company": "חברה",
+  "Website": "אתר",
+  "Wi-Fi": "Wi-Fi",
+  "Phone": "טלפון",
+  "Email": "דוא״ל",
+  "Text": "טקסט"
+});
+const tr=text=>document.documentElement.lang==='he'?(HE_COPY[text]||text):text;
 const TEMPLATES=[
-  {id:'text',label:'Text'},
-  {id:'wifi',label:'Wi-Fi'},
-  {id:'vcard',label:'Contact card'},
-  {id:'ticket',label:'Ticket · expires'},
+  {id:'text',label:tr('Text')},
+  {id:'wifi',label:tr('Wi-Fi')},
+  {id:'vcard',label:tr('Contact card')},
+  {id:'ticket',label:tr('Ticket · expires')},
 ];
 
 function buildForm(id,onChange){
@@ -218,33 +252,33 @@ function buildForm(id,onChange){
   const bind=(key,input)=>{state[key]=input.value;input.addEventListener('input',()=>{state[key]=input.value;fire();});return input;};
   if(id==='wifi'){
     state.sec='WPA';
-    f.append(field('Network name (SSID)',bind('ssid',inp('text','Home Wi-Fi'))));
-    f.append(field('Password',bind('pass',inp('text','Wi-Fi password'))));
+    f.append(field(tr('Network name (SSID)'),bind('ssid',inp('text',tr('Home Wi-Fi')))));
+    f.append(field(tr('Password'),bind('pass',inp('text',tr('Wi-Fi password')))));
     const sec=document.createElement('select');
-    [['WPA','WPA/WPA2/WPA3 (most networks)'],['WEP','WEP (old)'],['nopass','Open, no password']].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;sec.append(o);});
+    [['WPA',tr('WPA/WPA2/WPA3 (most networks)')],['WEP',tr('WEP (old)')],['nopass',tr('Open, no password')]].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;sec.append(o);});
     sec.addEventListener('change',()=>{state.sec=sec.value;fire();});
-    f.append(field('Security',sec));
+    f.append(field(tr('Security'),sec));
     const hid=inp('checkbox');hid.addEventListener('change',()=>{state.hidden=hid.checked;fire();});
-    const hl=el('label','','Hidden network (not shown in the list)');hl.prepend(hid);hl.style.display='flex';hl.style.gap='8px';hl.style.alignItems='center';
+    const hl=el('label','',tr('Hidden network (not shown in the list)'));hl.prepend(hid);hl.style.display='flex';hl.style.gap='8px';hl.style.alignItems='center';
     f.append(hl);
-    f.append(el('p','pcnote','Standard Wi-Fi payload, the same kind QR codes use.'));
+    f.append(el('p','pcnote',tr('Standard Wi-Fi payload, the same kind QR codes use.')));
   }else if(id==='vcard'){
-    f.append(field('Full name',bind('name',inp('text','Ada Lovelace'))));
-    f.append(field('Job title',bind('title',inp('text','Engineer'))));
-    f.append(field('Company',bind('org',inp('text','Acme'))));
-    f.append(field('Phone',bind('phone',inp('tel','+972 50 000 0000'))));
-    f.append(field('Email',bind('email',inp('email','name@example.com'))));
-    f.append(field('Website',bind('url',inp('url','https://example.com'))));
-    f.append(el('p','pcnote','Standard vCard: the reader offers Add to contacts.'));
+    f.append(field(tr('Full name'),bind('name',inp('text','Ada Lovelace'))));
+    f.append(field(tr('Job title'),bind('title',inp('text',tr('Engineer')))));
+    f.append(field(tr('Company'),bind('org',inp('text','Acme'))));
+    f.append(field(tr('Phone'),bind('phone',inp('tel','+972 50 000 0000'))));
+    f.append(field(tr('Email'),bind('email',inp('email','name@example.com'))));
+    f.append(field(tr('Website'),bind('url',inp('url','https://example.com'))));
+    f.append(el('p','pcnote',tr('Standard vCard: the reader offers Add to contacts.')));
   }else if(id==='ticket'){
     const d=new Date(Date.now()+3*3600e3);d.setMinutes(0,0,0);
     const local=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
     state.when=local;
-    f.append(field('What is it for',bind('text',inp('text','Entry ticket · Row B seat 14'))));
+    f.append(field(tr('What is it for'),bind('text',inp('text',tr('Entry ticket · Row B seat 14')))));
     const when=inp('datetime-local');when.value=local;
     when.addEventListener('input',()=>{state.when=when.value;fire();});
-    f.append(field('Valid until',when));
-    f.append(el('p','pcnote','The expiry time is written inside the code. After it passes, the reader flags the code as expired.'));
+    f.append(field(tr('Valid until'),when));
+    f.append(el('p','pcnote',tr('The expiry time is written inside the code. After it passes, the reader flags the code as expired.')));
   }
   return f;
 }
@@ -267,16 +301,16 @@ function hookCreate(){
   if(!label)return;
   ta.dataset.pcHooked='1';
   ensureStyle();
-  const bar=el('div','pcbar');bar.setAttribute('role','group');bar.setAttribute('aria-label','Code template');
+  const bar=el('div','pcbar');bar.setAttribute('role','group');bar.setAttribute('aria-label',tr('Code template'));
   let formEl=null,current='text';
   const buttons={};
   let textDraft=ta.value;
-  const FORM_LABELS={text:'Your message',wifi:'Wi-Fi details',vcard:'Contact details',ticket:'Ticket details'};
+  const FORM_LABELS={text:tr('Your message'),wifi:tr('Wi-Fi details'),vcard:tr('Contact details'),ticket:tr('Ticket details')};
   const select=(id)=>{
     const prev=current;
     if(prev==='text'&&id!=='text')textDraft=ta.value;
     current=id;
-    label.textContent=FORM_LABELS[id]||'Your message';
+    label.textContent=FORM_LABELS[id]||tr('Your message');
     Object.entries(buttons).forEach(([k,b])=>b.setAttribute('aria-pressed',k===id?'true':'false'));
     if(formEl){formEl.remove();formEl=null;}
     if(id!=='text'){
@@ -296,7 +330,7 @@ function hookCreate(){
   });
   buttons.text.setAttribute('aria-pressed','true');
   label.before(bar);
-  label.textContent='Your message';
+  label.textContent=tr('Your message');
 }
 
 /* ---------- boot ---------- */
